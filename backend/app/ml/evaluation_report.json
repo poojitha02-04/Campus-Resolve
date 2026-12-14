@@ -1,0 +1,693 @@
+{
+  "sklearn_version": "1.5.2",
+  "numpy_version": "2.2.6",
+  "category_classification": {
+    "task": "category_classification",
+    "status": "trained",
+    "total_samples": 536,
+    "train_samples": 432,
+    "test_samples": 104,
+    "unique_train_groups": 321,
+    "unique_test_groups": 82,
+    "class_distribution": {
+      "Hostel": 58,
+      "Infrastructure": 95,
+      "Academics": 205,
+      "Transport": 59,
+      "Canteen": 30,
+      "Other": 89
+    },
+    "train_distribution": {
+      "Hostel": 52,
+      "Infrastructure": 73,
+      "Academics": 164,
+      "Transport": 41,
+      "Canteen": 25,
+      "Other": 77
+    },
+    "test_distribution": {
+      "Hostel": 6,
+      "Infrastructure": 22,
+      "Academics": 41,
+      "Transport": 18,
+      "Canteen": 5,
+      "Other": 12
+    },
+    "vocabulary_size": 2357,
+    "selected_algorithm": "LogisticRegression",
+    "selected_metrics": {
+      "accuracy": 0.8558,
+      "precision_macro": 0.8377,
+      "recall_macro": 0.8131,
+      "f1_macro": 0.8103,
+      "precision_weighted": 0.8762,
+      "recall_weighted": 0.8558,
+      "f1_weighted": 0.8546,
+      "confusion_matrix_labels": [
+        "Hostel",
+        "Infrastructure",
+        "Academics",
+        "Transport",
+        "Canteen",
+        "Other"
+      ],
+      "confusion_matrix": [
+        [
+          3,
+          2,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          12,
+          0,
+          0,
+          0,
+          9
+        ],
+        [
+          0,
+          0,
+          41,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          18,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          5,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          0,
+          0,
+          10
+        ]
+      ],
+      "per_class": {
+        "Hostel": {
+          "precision": 0.75,
+          "recall": 0.5,
+          "f1": 0.6,
+          "support": 6
+        },
+        "Infrastructure": {
+          "precision": 0.8,
+          "recall": 0.5455,
+          "f1": 0.6486,
+          "support": 22
+        },
+        "Academics": {
+          "precision": 0.9762,
+          "recall": 1.0,
+          "f1": 0.988,
+          "support": 41
+        },
+        "Transport": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 18
+        },
+        "Canteen": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 5
+        },
+        "Other": {
+          "precision": 0.5,
+          "recall": 0.8333,
+          "f1": 0.625,
+          "support": 12
+        }
+      }
+    },
+    "candidate_comparison": {
+      "LogisticRegression": {
+        "accuracy": 0.8558,
+        "precision_macro": 0.8377,
+        "recall_macro": 0.8131,
+        "f1_macro": 0.8103,
+        "precision_weighted": 0.8762,
+        "recall_weighted": 0.8558,
+        "f1_weighted": 0.8546,
+        "confusion_matrix_labels": [
+          "Hostel",
+          "Infrastructure",
+          "Academics",
+          "Transport",
+          "Canteen",
+          "Other"
+        ],
+        "confusion_matrix": [
+          [
+            3,
+            2,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            1,
+            12,
+            0,
+            0,
+            0,
+            9
+          ],
+          [
+            0,
+            0,
+            41,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            18,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            5,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            0,
+            0,
+            10
+          ]
+        ],
+        "per_class": {
+          "Hostel": {
+            "precision": 0.75,
+            "recall": 0.5,
+            "f1": 0.6,
+            "support": 6
+          },
+          "Infrastructure": {
+            "precision": 0.8,
+            "recall": 0.5455,
+            "f1": 0.6486,
+            "support": 22
+          },
+          "Academics": {
+            "precision": 0.9762,
+            "recall": 1.0,
+            "f1": 0.988,
+            "support": 41
+          },
+          "Transport": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 18
+          },
+          "Canteen": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 5
+          },
+          "Other": {
+            "precision": 0.5,
+            "recall": 0.8333,
+            "f1": 0.625,
+            "support": 12
+          }
+        }
+      },
+      "MultinomialNB": {
+        "accuracy": 0.6923,
+        "precision_macro": 0.7737,
+        "recall_macro": 0.5472,
+        "f1_macro": 0.5856,
+        "precision_weighted": 0.7521,
+        "recall_weighted": 0.6923,
+        "f1_weighted": 0.6743,
+        "confusion_matrix_labels": [
+          "Hostel",
+          "Infrastructure",
+          "Academics",
+          "Transport",
+          "Canteen",
+          "Other"
+        ],
+        "confusion_matrix": [
+          [
+            3,
+            1,
+            1,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            11,
+            4,
+            0,
+            0,
+            7
+          ],
+          [
+            0,
+            0,
+            41,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            7,
+            9,
+            0,
+            2
+          ],
+          [
+            1,
+            1,
+            2,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            1,
+            4,
+            0,
+            0,
+            7
+          ]
+        ],
+        "per_class": {
+          "Hostel": {
+            "precision": 0.75,
+            "recall": 0.5,
+            "f1": 0.6,
+            "support": 6
+          },
+          "Infrastructure": {
+            "precision": 0.7857,
+            "recall": 0.5,
+            "f1": 0.6111,
+            "support": 22
+          },
+          "Academics": {
+            "precision": 0.6949,
+            "recall": 1.0,
+            "f1": 0.82,
+            "support": 41
+          },
+          "Transport": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667,
+            "support": 18
+          },
+          "Canteen": {
+            "precision": 1.0,
+            "recall": 0.2,
+            "f1": 0.3333,
+            "support": 5
+          },
+          "Other": {
+            "precision": 0.4118,
+            "recall": 0.5833,
+            "f1": 0.4828,
+            "support": 12
+          }
+        }
+      },
+      "CalibratedLinearSVC": {
+        "accuracy": 0.8558,
+        "precision_macro": 0.8377,
+        "recall_macro": 0.8131,
+        "f1_macro": 0.8103,
+        "precision_weighted": 0.8762,
+        "recall_weighted": 0.8558,
+        "f1_weighted": 0.8546,
+        "confusion_matrix_labels": [
+          "Hostel",
+          "Infrastructure",
+          "Academics",
+          "Transport",
+          "Canteen",
+          "Other"
+        ],
+        "confusion_matrix": [
+          [
+            3,
+            2,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            1,
+            12,
+            0,
+            0,
+            0,
+            9
+          ],
+          [
+            0,
+            0,
+            41,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            18,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            5,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            0,
+            0,
+            10
+          ]
+        ],
+        "per_class": {
+          "Hostel": {
+            "precision": 0.75,
+            "recall": 0.5,
+            "f1": 0.6,
+            "support": 6
+          },
+          "Infrastructure": {
+            "precision": 0.8,
+            "recall": 0.5455,
+            "f1": 0.6486,
+            "support": 22
+          },
+          "Academics": {
+            "precision": 0.9762,
+            "recall": 1.0,
+            "f1": 0.988,
+            "support": 41
+          },
+          "Transport": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 18
+          },
+          "Canteen": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 5
+          },
+          "Other": {
+            "precision": 0.5,
+            "recall": 0.8333,
+            "f1": 0.625,
+            "support": 12
+          }
+        }
+      }
+    }
+  },
+  "priority_prediction": {
+    "task": "priority_prediction",
+    "status": "trained",
+    "total_samples": 75,
+    "train_samples": 60,
+    "test_samples": 15,
+    "unique_train_groups": 60,
+    "unique_test_groups": 15,
+    "class_distribution": {
+      "Low": 25,
+      "Medium": 25,
+      "High": 25
+    },
+    "train_distribution": {
+      "Low": 20,
+      "Medium": 20,
+      "High": 20
+    },
+    "test_distribution": {
+      "Low": 5,
+      "Medium": 5,
+      "High": 5
+    },
+    "vocabulary_size": 736,
+    "selected_algorithm": "LogisticRegression",
+    "selected_metrics": {
+      "accuracy": 0.9333,
+      "precision_macro": 0.9444,
+      "recall_macro": 0.9333,
+      "f1_macro": 0.9327,
+      "precision_weighted": 0.9444,
+      "recall_weighted": 0.9333,
+      "f1_weighted": 0.9327,
+      "confusion_matrix_labels": [
+        "Low",
+        "Medium",
+        "High"
+      ],
+      "confusion_matrix": [
+        [
+          5,
+          0,
+          0
+        ],
+        [
+          0,
+          4,
+          1
+        ],
+        [
+          0,
+          0,
+          5
+        ]
+      ],
+      "per_class": {
+        "Low": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 5
+        },
+        "Medium": {
+          "precision": 1.0,
+          "recall": 0.8,
+          "f1": 0.8889,
+          "support": 5
+        },
+        "High": {
+          "precision": 0.8333,
+          "recall": 1.0,
+          "f1": 0.9091,
+          "support": 5
+        }
+      }
+    },
+    "candidate_comparison": {
+      "LogisticRegression": {
+        "accuracy": 0.9333,
+        "precision_macro": 0.9444,
+        "recall_macro": 0.9333,
+        "f1_macro": 0.9327,
+        "precision_weighted": 0.9444,
+        "recall_weighted": 0.9333,
+        "f1_weighted": 0.9327,
+        "confusion_matrix_labels": [
+          "Low",
+          "Medium",
+          "High"
+        ],
+        "confusion_matrix": [
+          [
+            5,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            1
+          ],
+          [
+            0,
+            0,
+            5
+          ]
+        ],
+        "per_class": {
+          "Low": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 5
+          },
+          "Medium": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5
+          },
+          "High": {
+            "precision": 0.8333,
+            "recall": 1.0,
+            "f1": 0.9091,
+            "support": 5
+          }
+        }
+      },
+      "MultinomialNB": {
+        "accuracy": 0.9333,
+        "precision_macro": 0.9444,
+        "recall_macro": 0.9333,
+        "f1_macro": 0.9327,
+        "precision_weighted": 0.9444,
+        "recall_weighted": 0.9333,
+        "f1_weighted": 0.9327,
+        "confusion_matrix_labels": [
+          "Low",
+          "Medium",
+          "High"
+        ],
+        "confusion_matrix": [
+          [
+            5,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            1
+          ],
+          [
+            0,
+            0,
+            5
+          ]
+        ],
+        "per_class": {
+          "Low": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 5
+          },
+          "Medium": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5
+          },
+          "High": {
+            "precision": 0.8333,
+            "recall": 1.0,
+            "f1": 0.9091,
+            "support": 5
+          }
+        }
+      },
+      "CalibratedLinearSVC": {
+        "accuracy": 0.9333,
+        "precision_macro": 0.9444,
+        "recall_macro": 0.9333,
+        "f1_macro": 0.9327,
+        "precision_weighted": 0.9444,
+        "recall_weighted": 0.9333,
+        "f1_weighted": 0.9327,
+        "confusion_matrix_labels": [
+          "Low",
+          "Medium",
+          "High"
+        ],
+        "confusion_matrix": [
+          [
+            5,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            1
+          ],
+          [
+            0,
+            0,
+            5
+          ]
+        ],
+        "per_class": {
+          "Low": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 5
+          },
+          "Medium": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5
+          },
+          "High": {
+            "precision": 0.8333,
+            "recall": 1.0,
+            "f1": 0.9091,
+            "support": 5
+          }
+        }
+      }
+    }
+  }
+}

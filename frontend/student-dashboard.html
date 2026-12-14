@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<!-- Campus Resolve - Student Dashboard -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Campus Resolve | Student Dashboard</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body class="dashboard-page">
+
+  <header class="top-nav sticky">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-logo">Campus Resolve</span>
+      </a>
+      <nav class="nav-links">
+        <a href="student-dashboard.html" class="active">Dashboard</a>
+        <button class="btn ghost small notif-btn" onclick="openNotifications()">
+          🔔 <span class="badge-count" id="studentNotifCount" hidden>0</span>
+        </button>
+        <button id="studentLogout" class="btn tertiary small">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container dashboard-container">
+
+    <!-- WELCOME HEADER -->
+    <section class="dashboard-header">
+      <div>
+        <p class="eyebrow">Student Dashboard</p>
+        <h1 id="welcomeMessage">Welcome, Student</h1>
+        <p class="subtitle">Submit grievances and track their progress in real-time.</p>
+      </div>
+      <div class="dashboard-stats">
+        <div class="card mini blue">
+          <span class="metric" id="totalComplaintsCard">0</span>
+          <span class="label">My Complaints</span>
+        </div>
+        <div class="card mini yellow">
+          <span class="metric" id="pendingComplaintsCard">0</span>
+          <span class="label">Pending</span>
+        </div>
+        <div class="card mini green">
+          <span class="metric" id="resolvedComplaintsCard">0</span>
+          <span class="label">Resolved</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUBMIT FORM -->
+    <section class="card form-card">
+      <div class="card-header">
+        <div>
+          <h2>Submit Complaint</h2>
+          <p class="subtitle">AI auto-predicts category &amp; priority. SLA tracking starts immediately.</p>
+        </div>
+        <span class="badge info">AI-Powered</span>
+      </div>
+
+      <form id="complaintForm" class="form-grid">
+        <label>
+          <span>Category (optional — AI suggests automatically)</span>
+          <select id="complaintCategory">
+            <option value="">— Auto-predict or select category —</option>
+            <option>Hostel</option>
+            <option>Infrastructure</option>
+            <option>Academics</option>
+            <option>Transport</option>
+            <option>Canteen</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label>
+          <span>Subcategory (optional)</span>
+          <select id="complaintSubcategory">
+            <option value="">— Select subcategory —</option>
+          </select>
+        </label>
+        <label class="full">
+          <span>Title</span>
+          <input type="text" id="complaintTitle" placeholder="Short summary of your issue" required/>
+        </label>
+        <label class="full">
+          <span>Description</span>
+          <textarea id="complaintDescription" rows="5"
+            placeholder="Describe your issue in detail. AI will auto-suggest category and priority."
+            required oninput="debounceAiPredict()"></textarea>
+        </label>
+        <label class="full">
+          <span>Attachment (optional — JPG, PNG, PDF, max 5MB)</span>
+          <input type="file" id="complaintFile" accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"/>
+        </label>
+        <label class="checkbox-label full" style="display:flex;align-items:center;gap:8px;font-size:.86rem;color:#334155;cursor:pointer;">
+          <input type="checkbox" id="complaintAnonymous"/>
+          <span><strong>Submit Anonymously</strong> — Hide my name, email, and admission number from department authorities, HODs, and the Principal.</span>
+        </label>
+        <div class="suggestion full" id="aiSuggestionBox" hidden>
+          <strong>🤖 AI Suggestion:</strong>
+          <span id="aiSuggestionText"></span>
+        </div>
+        <div id="duplicateWarning" class="alert warning full" hidden>
+          ⚠️ A similar complaint may already exist. Check your complaint list before submitting.
+        </div>
+        <button type="submit" class="btn primary full">Submit Complaint</button>
+      </form>
+    </section>
+
+    <!-- MY COMPLAINTS -->
+    <section class="card complaints-card">
+      <div class="card-header">
+        <div>
+          <h2>My Complaints</h2>
+          <p class="subtitle">Click View to see full timeline, comments and SLA countdown.</p>
+        </div>
+        <button id="refreshComplaints" class="btn tertiary small">Refresh</button>
+      </div>
+      <div class="table-wrapper">
+        <table class="data-table" id="studentComplaintsTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Title</th>
+              <th>Category</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Assigned To</th>
+              <th>SLA</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="9" class="empty">No complaints yet. Submit your first grievance above.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>© 2025 Campus Resolve | University Grievance Management System</p>
+    </div>
+  </footer>
+
+  <!-- COMPLAINT DETAIL MODAL (student) -->
+  <div id="studentComplaintModal" class="modal-overlay hidden">
+    <div class="modal large">
+      <div class="modal-header">
+        <h3 id="studentModalTitle">Complaint Detail</h3>
+        <button class="modal-close" onclick="closeStudentModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="detail-grid" id="studentComplaintDetail"></div>
+
+        <!-- SLA Countdown -->
+        <div id="slaCountdown" class="sla-box"></div>
+
+        <!-- Timeline -->
+        <div class="timeline-section">
+          <h4>Complaint Timeline</h4>
+          <div id="studentTimeline" class="timeline"></div>
+        </div>
+
+        <!-- Comments -->
+        <div class="comments-section">
+          <h4>Comments</h4>
+          <div id="studentComments" class="comments-list"></div>
+          <div class="comment-form">
+            <textarea id="studentCommentText" rows="2" placeholder="Add a comment or additional information…"></textarea>
+            <button class="btn secondary small" onclick="submitStudentComment()">Post Comment</button>
+          </div>
+        </div>
+
+        <!-- Rating (only for Resolved) -->
+        <div id="ratingSection" class="rating-section hidden">
+          <h4>Rate Resolution</h4>
+          <div class="star-rating" id="starRating">
+            <span class="star" data-val="1">★</span>
+            <span class="star" data-val="2">★</span>
+            <span class="star" data-val="3">★</span>
+            <span class="star" data-val="4">★</span>
+            <span class="star" data-val="5">★</span>
+          </div>
+          <textarea id="ratingFeedback" rows="2" placeholder="Optional feedback…"></textarea>
+          <button class="btn primary small" onclick="submitRating()">Submit Rating</button>
+        </div>
+
+        <!-- Reopen (only for Resolved) -->
+        <div id="reopenSection" class="rating-section hidden" style="border-top:1px solid #e2e8f0;padding-top:1rem;margin-top:1rem;">
+          <h4>Need Further Action? Reopen Complaint</h4>
+          <p class="subtitle" style="margin-bottom:.5rem;">If the issue was not resolved satisfactorily, provide a reason to reopen it.</p>
+          <textarea id="reopenReasonText" rows="2" placeholder="Explain why this complaint should be reopened (min 5 characters)…"></textarea>
+          <button class="btn secondary small" onclick="submitReopenComplaint()" style="margin-top:.5rem;">Reopen Complaint</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATION PANEL -->
+  <div id="notifPanel" class="notif-panel hidden">
+    <div class="notif-header">
+      <h4>Notifications</h4>
+      <button class="btn ghost small" onclick="markAllRead()">Mark all read</button>
+      <button class="btn ghost small" onclick="closeNotifications()">✕</button>
+    </div>
+    <div id="notifList" class="notif-list"></div>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<!-- Campus Resolve - Student Portal Auth -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Campus Resolve | Student Portal Login</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif; min-height: 100vh;
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #3b82f6 100%);
+      display: flex; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .page-wrapper {
+      display: grid; grid-template-columns: 1fr 1.1fr;
+      width: 100%; max-width: 960px; border-radius: 24px;
+      overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.4);
+    }
+    .left-panel {
+      background: linear-gradient(160deg, #1e3a8a, #2563eb);
+      padding: 3rem 2.5rem; display: flex; flex-direction: column; justify-content: space-between; color: #fff;
+    }
+    .left-panel .brand    { font-size: 1.5rem; font-weight: 800; }
+    .left-panel .tagline  { font-size: .82rem; opacity: .65; margin-top: 4px; }
+    .left-panel .hero-h2  { font-size: 1.6rem; font-weight: 700; line-height: 1.3; margin-bottom: 1rem; }
+    .left-panel .hero-p   { font-size: .88rem; opacity: .75; line-height: 1.7; }
+    .feat-list { margin-top: 1.75rem; display: flex; flex-direction: column; gap: .65rem; }
+    .feat-item { display: flex; align-items: center; gap: .75rem; font-size: .84rem; opacity: .85; }
+    .feat-icon { width: 32px; height: 32px; background: rgba(255,255,255,.15); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+    .right-panel { background: #fff; padding: 2.5rem; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: #2563eb; font-size: .82rem; font-weight: 600; text-decoration: none; margin-bottom: 1.25rem; }
+    .back-link:hover { text-decoration: underline; }
+    .role-badge { display: inline-flex; align-items: center; gap: 6px; background: #dbeafe; color: #1d4ed8; padding: 5px 14px; border-radius: 999px; font-size: .78rem; font-weight: 700; margin-bottom: 1rem; }
+    .login-title    { font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-bottom: .35rem; }
+    .login-subtitle { color: #64748b; font-size: .86rem; margin-bottom: 1.25rem; }
+
+    .auth-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: #f1f5f9; padding: 4px; border-radius: 12px; margin-bottom: 1.25rem;
+    }
+    .auth-tab {
+      border: none; background: transparent; padding: 9px 10px; border-radius: 9px;
+      font-size: .82rem; font-weight: 600; color: #475569; cursor: pointer;
+      transition: background .15s, color .15s, box-shadow .15s;
+    }
+    .auth-tab.active {
+      background: #fff; color: #1d4ed8; box-shadow: 0 1px 4px rgba(15,23,42,.1);
+    }
+
+    .auth-panel { display: none; }
+    .auth-panel.active { display: block; }
+
+    .form-group { margin-bottom: 1rem; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+    .form-group label { display: block; font-size: .8rem; font-weight: 600; color: #374151; margin-bottom: .35rem; }
+    .form-group input {
+      width: 100%; padding: 11px 14px; border: 2px solid #e5e7eb;
+      border-radius: 10px; font-size: .88rem; font-family: inherit;
+      transition: border-color .2s, box-shadow .2s; outline: none; color: #0f172a;
+    }
+    .form-group input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+    .field-hint { font-size: .75rem; color: #64748b; margin-top: .3rem; }
+    .info-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 10px 14px; font-size: .8rem; color: #1e40af; margin-bottom: 1rem; line-height: 1.45; }
+    .submit-btn {
+      width: 100%; padding: 13px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #1e3a8a);
+      color: #fff; font-size: .92rem; font-weight: 700;
+      cursor: pointer; transition: transform .15s, box-shadow .15s; margin-top: .25rem;
+    }
+    .submit-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(37,99,235,.35); }
+    .submit-btn:disabled { opacity: .65; cursor: not-allowed; transform: none; }
+    .auth-error {
+      display: none; background: #fef2f2; border: 1px solid #fecaca;
+      border-radius: 8px; padding: 10px 14px; font-size: .82rem; color: #dc2626; margin-bottom: 1rem;
+    }
+    .auth-success {
+      display: none; background: #f0fdf4; border: 1px solid #bbf7d0;
+      border-radius: 8px; padding: 10px 14px; font-size: .82rem; color: #15803d; margin-bottom: 1rem;
+    }
+    .login-footer { text-align: center; margin-top: 1.25rem; font-size: .82rem; color: #94a3b8; }
+    .login-footer a { color: #2563eb; font-weight: 600; text-decoration: none; }
+    .login-footer a:hover { text-decoration: underline; }
+    @media (max-width: 720px) {
+      .page-wrapper { grid-template-columns: 1fr; }
+      .left-panel { padding: 2rem; }
+      .right-panel { padding: 2rem; }
+      .form-row-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="left-panel">
+      <div>
+        <div class="brand">🎓 Campus Resolve</div>
+        <div class="tagline">University Grievance Management</div>
+      </div>
+      <div>
+        <h2 class="hero-h2">Your Voice Matters.</h2>
+        <p class="hero-p">Submit grievances, track progress in real time, and experience transparent resolution. Anonymous submissions keep your identity private from authorities.</p>
+        <div class="feat-list">
+          <div class="feat-item"><span class="feat-icon">🔒</span> Password-protected student accounts</div>
+          <div class="feat-item"><span class="feat-icon">🕵️</span> Optional anonymous complaint submission</div>
+          <div class="feat-item"><span class="feat-icon">⏱</span> Live SLA tracking and escalation</div>
+          <div class="feat-item"><span class="feat-icon">🔄</span> Reopen resolved complaints with a reason</div>
+        </div>
+      </div>
+      <div style="font-size:.75rem;opacity:.45;margin-top:2rem;">Campus Resolve · Student Portal</div>
+    </div>
+
+    <div class="right-panel">
+      <a href="index.html" class="back-link">← Back to Home</a><br/>
+      <span class="role-badge">👨‍🎓 Student Portal</span>
+      <h1 class="login-title" id="studentAuthHeading">Student Login</h1>
+      <p class="login-subtitle" id="studentAuthSub">Sign in with your registered email or admission number and password.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-tab="login">Login</button>
+        <button type="button" class="auth-tab" data-tab="register">Register</button>
+        <button type="button" class="auth-tab" data-tab="setup">Setup Password</button>
+      </div>
+
+      <div id="studentLoginError" class="auth-error"></div>
+      <div id="studentLoginSuccess" class="auth-success"></div>
+
+      <!-- TAB 1: LOGIN -->
+      <form id="studentLoginForm" class="auth-panel active" data-panel="login">
+        <div class="form-group">
+          <label for="studentIdentifier">Email or Admission Number</label>
+          <input type="text" id="studentIdentifier" placeholder="student@university.edu or 2024CS001" required autocomplete="username"/>
+        </div>
+        <div class="form-group">
+          <label for="studentLoginPassword">Password</label>
+          <input type="password" id="studentLoginPassword" placeholder="Enter your password" required autocomplete="current-password"/>
+        </div>
+        <div class="info-box">
+          Migrated student without a password yet? Ask an administrator for a one-time setup token and use the <strong>Setup Password</strong> tab.
+        </div>
+        <button type="submit" class="submit-btn" id="studentLoginBtn">Login to Student Portal</button>
+      </form>
+
+      <!-- TAB 2: REGISTER -->
+      <form id="studentRegisterForm" class="auth-panel" data-panel="register">
+        <div class="form-group">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" placeholder="e.g. Aarav Sharma" required minlength="2" maxlength="100" autocomplete="name"/>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="regEmail">University Email</label>
+            <input type="email" id="regEmail" placeholder="student@university.edu" required autocomplete="email"/>
+          </div>
+          <div class="form-group">
+            <label for="regAdmission">Admission Number</label>
+            <input type="text" id="regAdmission" placeholder="e.g. 2024CS001" required minlength="3" maxlength="50" autocomplete="off"/>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="regPassword">Password</label>
+            <input type="password" id="regPassword" placeholder="Min 8 chars, letters &amp; digits" required minlength="8" autocomplete="new-password"/>
+          </div>
+          <div class="form-group">
+            <label for="regConfirmPassword">Confirm Password</label>
+            <input type="password" id="regConfirmPassword" placeholder="Re-enter password" required minlength="8" autocomplete="new-password"/>
+          </div>
+        </div>
+        <p class="field-hint" style="margin-bottom:.85rem;">Password must be at least 8 characters and include both a letter and a number.</p>
+        <button type="submit" class="submit-btn" id="studentRegisterBtn">Create Student Account</button>
+      </form>
+
+      <!-- TAB 3: FIRST-TIME SETUP / TOKEN RESET -->
+      <form id="studentSetupForm" class="auth-panel" data-panel="setup">
+        <div class="info-box">
+          Enter the single-use, expiring setup token issued by your administrator to set your account password.
+        </div>
+        <div class="form-group">
+          <label for="setupTokenInput">Admin-Issued Setup Token</label>
+          <input type="password" id="setupTokenInput" placeholder="Paste your single-use setup token" required minlength="16" autocomplete="off"/>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="setupNewPassword">New Password</label>
+            <input type="password" id="setupNewPassword" placeholder="Min 8 chars, letters &amp; digits" required minlength="8" autocomplete="new-password"/>
+          </div>
+          <div class="form-group">
+            <label for="setupConfirmPassword">Confirm Password</label>
+            <input type="password" id="setupConfirmPassword" placeholder="Re-enter password" required minlength="8" autocomplete="new-password"/>
+          </div>
+        </div>
+        <button type="submit" class="submit-btn" id="studentSetupBtn">Set Password &amp; Sign In</button>
+      </form>
+
+      <div class="login-footer">
+        Staff / Authority? <a href="staff-login.html">Authority Login</a>
+        &nbsp;·&nbsp;
+        Admin? <a href="admin-login.html">Admin Login</a>
+      </div>
+    </div>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>

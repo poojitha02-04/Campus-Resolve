@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+venv/
+backend/venv/
+.venv/
+env/
+
+# Environment variables (never commit these)
+.env
+backend/.env
+!backend/.env.example
+
+# Databases (dev-generated; sample_data.csv is kept for reference)
+*.db
+*.sqlite3
+
+# Uploaded files
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# SQLite database files and temporary journals
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Python test and cache files
+.pytest_cache/
+*.pyc
+*.pyo
+
+# Local uploads
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Accidental empty file
+backend/=
+
+database/sample_data.csv

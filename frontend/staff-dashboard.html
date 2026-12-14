@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<!-- Campus Resolve - Authority / HOD / Principal Dashboard -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Campus Resolve | Authority Portal</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    .sidebar { background: linear-gradient(180deg,#1e1b4b 0%,#4c1d95 60%,#7c3aed 100%) !important; }
+    .sidebar .brand-logo { color:#fff; }
+    .sidebar-nav .nav-link.active { background:rgba(167,139,250,.2); border-left-color:#a78bfa; }
+    .sidebar-nav .nav-link:hover  { background:rgba(167,139,250,.12); }
+    .sidebar #staffLogout { background:rgba(167,139,250,.15); color:rgba(255,255,255,.85); border-color:rgba(167,139,250,.3); }
+    .sidebar #staffLogout:hover { background:rgba(167,139,250,.3); color:#fff; }
+
+    .stat-card-wrap { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:16px; margin-bottom:24px; }
+    .stat-card {
+      background:#fff; border-radius:14px; padding:20px 18px;
+      border:1px solid #e9d5ff; border-top:4px solid;
+      box-shadow:0 2px 8px rgba(124,58,237,.08);
+    }
+    .stat-card .s-num { font-size:2.1rem; font-weight:800; line-height:1; }
+    .stat-card .s-label { font-size:.76rem; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:#64748b; margin-top:6px; }
+    .stat-card.c-all  { border-top-color:#7c3aed; } .stat-card.c-all .s-num  { color:#7c3aed; }
+    .stat-card.c-pend { border-top-color:#f59e0b; } .stat-card.c-pend .s-num { color:#d97706; }
+    .stat-card.c-prog { border-top-color:#3b82f6; } .stat-card.c-prog .s-num { color:#2563eb; }
+    .stat-card.c-res  { border-top-color:#22c55e; } .stat-card.c-res .s-num  { color:#16a34a; }
+    .stat-card.c-esc  { border-top-color:#ef4444; } .stat-card.c-esc .s-num  { color:#dc2626; }
+
+    .complaints-table-wrap { overflow-x:auto; }
+    .s-table { width:100%; border-collapse:collapse; font-size:.84rem; }
+    .s-table thead tr { background:linear-gradient(135deg,#4c1d95,#7c3aed); }
+    .s-table th { color:#fff; font-weight:600; padding:12px 14px; text-align:left; font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+    .s-table td { padding:13px 14px; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+    .s-table tbody tr:hover { background:#faf5ff; }
+    .s-table .td-id { font-family:monospace; font-size:.75rem; color:#7c3aed; font-weight:700; }
+    .s-table .td-title { max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
+
+    .s-card { background:#fff; border-radius:16px; border:1px solid #ede9fe; box-shadow:0 2px 12px rgba(124,58,237,.07); padding:1.5rem; margin-bottom:1.5rem; }
+    .s-card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:.75rem; }
+    .s-card-header h2 { font-size:1.05rem; font-weight:700; color:#1e1b4b; }
+    .s-card-header .subtitle { font-size:.82rem; color:#64748b; margin-top:2px; }
+
+    .s-main-header { padding:1.5rem 0 1rem; border-bottom:1px solid #ede9fe; margin-bottom:1.5rem; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; }
+    .dept-pill { display:inline-flex; align-items:center; gap:6px; background:#ede9fe; color:#7c3aed; padding:5px 14px; border-radius:999px; font-size:.8rem; font-weight:700; margin-top:6px; margin-right:6px; }
+    .role-pill { display:inline-flex; align-items:center; gap:6px; background:#dbeafe; color:#1d4ed8; padding:5px 12px; border-radius:999px; font-size:.78rem; font-weight:700; margin-top:6px; }
+
+    .breakdown-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1rem; }
+    .breakdown-box { background:#faf5ff; border:1px solid #ede9fe; border-radius:12px; padding:1rem; }
+    .breakdown-box h4 { font-size:.82rem; color:#4c1d95; margin-bottom:.6rem; text-transform:uppercase; letter-spacing:.04em; }
+    .breakdown-row { display:flex; justify-content:space-between; font-size:.84rem; padding:4px 0; border-bottom:1px dashed #e9d5ff; }
+    .breakdown-row:last-child { border-bottom:none; }
+
+    .s-modal { background:#fff; border-radius:20px; width:100%; max-width:780px; max-height:92vh; overflow-y:auto; box-shadow:0 25px 60px rgba(0,0,0,.25); }
+    .s-modal-header { background:linear-gradient(135deg,#4c1d95,#7c3aed); padding:1.25rem 1.5rem; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:1; border-radius:20px 20px 0 0; }
+    .s-modal-header h3 { color:#fff; font-size:1.05rem; font-weight:700; }
+    .s-modal-close { background:rgba(255,255,255,.15); border:none; color:#fff; width:32px; height:32px; border-radius:8px; cursor:pointer; font-size:1rem; }
+    .s-modal-body { padding:1.5rem; display:flex; flex-direction:column; gap:1.25rem; }
+
+    .detail-g { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; background:#faf5ff; border-radius:12px; padding:1.25rem; border:1px solid #ede9fe; }
+    .detail-g .drow { display:flex; flex-direction:column; gap:2px; }
+    .detail-g .drow.full { grid-column:1/-1; }
+    .detail-g .dlabel { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#8b5cf6; }
+    .detail-g .dval   { font-size:.875rem; font-weight:500; color:#1e1b4b; }
+
+    .upd-section { background:#faf5ff; border:1px solid #ede9fe; border-radius:12px; padding:1.25rem; }
+    .upd-section h4 { font-size:.9rem; font-weight:700; color:#4c1d95; margin-bottom:1rem; }
+    .upd-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    .upd-group { display:flex; flex-direction:column; gap:.35rem; }
+    .upd-group.full { grid-column:1/-1; }
+    .upd-group label { font-size:.78rem; font-weight:600; color:#374151; }
+    .upd-group select, .upd-group textarea { padding:10px 12px; border:1.5px solid #e2e8f0; border-radius:8px; font-family:inherit; font-size:.875rem; background:#fff; }
+    .upd-actions { display:flex; gap:.75rem; justify-content:flex-end; margin-top:1rem; }
+    .btn-refresh { padding:8px 14px; background:#ede9fe; color:#7c3aed; border:none; border-radius:8px; font-size:.82rem; font-weight:600; cursor:pointer; }
+    .btn-update { padding:6px 12px; background:#7c3aed; color:#fff; border:none; border-radius:8px; font-size:.78rem; font-weight:600; cursor:pointer; }
+  </style>
+</head>
+<body class="admin-dashboard">
+
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <span class="brand-logo">🎓 Campus Resolve</span>
+      <p class="subtitle" id="staffPortalLabel" style="color:rgba(255,255,255,.65);font-size:.75rem;margin-top:2px;">Authority Portal</p>
+    </div>
+    <div class="sidebar-section-label">Navigation</div>
+    <nav class="sidebar-nav">
+      <a class="nav-link active" href="#staffOverview">📊 Dashboard</a>
+      <a class="nav-link" href="#assignedSection">📋 Complaints</a>
+      <a class="nav-link" href="#authorityReportsSection">📈 Summary</a>
+    </nav>
+    <div class="sidebar-user" id="staffInfoSidebar" style="margin-top:auto;">
+      <p class="user-name" id="staffNameSidebar">Authority</p>
+      <p class="user-dept" id="staffDeptSidebar" style="font-size:.75rem;color:rgba(255,255,255,.6);margin-top:2px;"></p>
+    </div>
+    <button id="staffLogout" class="btn ghost full" style="margin:1rem;width:calc(100% - 2rem);">Logout</button>
+  </aside>
+
+  <main class="admin-main">
+    <div class="s-main-header" id="staffOverview">
+      <div>
+        <p class="eyebrow" id="staffPortalEyebrow">Authority Portal</p>
+        <h1 id="staffWelcome" style="font-size:1.6rem;font-weight:800;color:#1e1b4b;">Welcome</h1>
+        <div>
+          <span class="role-pill" id="staffRoleBadge">Authority</span>
+          <span class="dept-pill">🏢 <span id="staffDeptHeader">Loading…</span></span>
+        </div>
+      </div>
+      <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;">
+        <button id="authorityRunEscalation" class="btn secondary small hidden" onclick="runAuthorityEscalation()">⚡ Run Escalation</button>
+        <button class="btn-refresh" onclick="openNotifications()">
+          🔔 Notifications <span class="badge-count" id="staffNotifCount" hidden>0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- STATS -->
+    <div class="stat-card-wrap">
+      <div class="stat-card c-all">
+        <div class="s-num" id="staffTotal">0</div>
+        <div class="s-label" id="staffTotalLabel">Total Visible</div>
+      </div>
+      <div class="stat-card c-pend">
+        <div class="s-num" id="staffPending">0</div>
+        <div class="s-label">Pending / Assigned</div>
+      </div>
+      <div class="stat-card c-prog">
+        <div class="s-num" id="staffInProgress">0</div>
+        <div class="s-label">In Progress</div>
+      </div>
+      <div class="stat-card c-res">
+        <div class="s-num" id="staffResolved">0</div>
+        <div class="s-label">Resolved</div>
+      </div>
+      <div class="stat-card c-esc">
+        <div class="s-num" id="staffEscalated">0</div>
+        <div class="s-label">Escalated</div>
+      </div>
+    </div>
+
+    <!-- COMPLAINTS TABLE -->
+    <div class="s-card" id="assignedSection">
+      <div class="s-card-header">
+        <div>
+          <h2 id="staffQueueTitle">Department &amp; Assigned Complaints</h2>
+          <p class="subtitle" id="staffQueueSub">Review details, update status, add internal notes, and resolve with remarks.</p>
+        </div>
+        <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
+          <select id="staffFilterStatus" onchange="filterStaffComplaints()" style="padding:7px 10px;border:1px solid #ddd6fe;border-radius:8px;font-size:.82rem;">
+            <option value="">All Status</option>
+            <option>Pending</option>
+            <option>Assigned</option>
+            <option>In Progress</option>
+            <option>Escalated</option>
+            <option>Resolved</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:5px;font-size:.82rem;color:#4c1d95;cursor:pointer;">
+            <input type="checkbox" id="staffFilterEscalated" onchange="filterStaffComplaints()"/> Escalated only
+          </label>
+          <button class="btn-refresh" id="refreshStaffComplaints">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="complaints-table-wrap">
+        <table class="s-table" id="staffComplaintsTable">
+          <thead>
+            <tr>
+              <th>Complaint ID</th>
+              <th>Student</th>
+              <th>Title</th>
+              <th>Category</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Assigned To</th>
+              <th>Escalation</th>
+              <th>SLA</th>
+              <th>Date</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="11" class="empty">Loading complaints…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SUMMARY BREAKDOWN -->
+    <div class="s-card" id="authorityReportsSection">
+      <div class="s-card-header">
+        <div>
+          <h2>Workload &amp; Escalation Summary</h2>
+          <p class="subtitle">Live status and priority breakdown scoped to your authorized queue.</p>
+        </div>
+      </div>
+      <div class="breakdown-grid" id="authorityBreakdown">
+        <p class="text-muted">Loading summary…</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- UPDATE MODAL -->
+  <div id="staffUpdateModal" class="modal-overlay hidden">
+    <div class="s-modal">
+      <div class="s-modal-header">
+        <h3 id="staffModalTitle">Complaint Detail</h3>
+        <button class="s-modal-close" onclick="closeStaffModal()">✕</button>
+      </div>
+      <div class="s-modal-body">
+        <div class="detail-g" id="staffComplaintDetail"></div>
+
+        <div class="upd-section hidden" id="staffDuplicatesSection">
+          <h4>🔍 Potential Duplicate Complaints</h4>
+          <p class="subtitle" style="font-size:.8rem;color:#64748b;margin-bottom:.75rem;">Review similar complaints before explicitly confirming a merge or rejecting a false positive.</p>
+          <div id="staffDuplicatesList"></div>
+        </div>
+
+        <div class="timeline-section">
+          <h4>Timeline &amp; Escalation History</h4>
+          <div class="timeline" id="staffTimeline"></div>
+        </div>
+
+        <div class="comments-section">
+          <h4>Comments &amp; Internal Notes</h4>
+          <div class="comments-list" id="staffComments"></div>
+          <div class="comment-form">
+            <textarea id="staffCommentText" rows="2" placeholder="Add a comment or internal note…"></textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.5rem;">
+              <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;color:#6d28d9;cursor:pointer;">
+                <input type="checkbox" id="staffCommentInternal"/> 🔒 Internal note (hidden from students)
+              </label>
+              <button class="btn secondary small" onclick="submitStaffComment()">Post Comment</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="upd-section">
+          <h4>Update Complaint</h4>
+          <input type="hidden" id="staffUpdateComplaintId"/>
+          <div class="upd-grid">
+            <div class="upd-group">
+              <label for="staffUpdateStatus">Status</label>
+              <select id="staffUpdateStatus">
+                <option value="Pending">Pending</option>
+                <option value="Assigned">Assigned</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Escalated">Escalated</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+            </div>
+            <div class="upd-group">
+              <label for="staffUpdatePriority">Priority</label>
+              <select id="staffUpdatePriority">
+                <option value="">— Keep current —</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+              </select>
+            </div>
+            <div class="upd-group full hidden" id="staffAssignAuthorityWrap">
+              <label for="staffAssignAuthority">Assign / Reassign Department Authority (HOD)</label>
+              <select id="staffAssignAuthority">
+                <option value="">— Keep current assignee —</option>
+              </select>
+            </div>
+            <div class="upd-group full">
+              <label for="staffUpdateRemarks">Resolution Remarks (visible to student; required when Resolved)</label>
+              <textarea id="staffUpdateRemarks" rows="2" placeholder="Enter action taken or resolution details…"></textarea>
+            </div>
+            <div class="upd-group full">
+              <label for="staffUpdateNotes">🔒 Internal Notes (authority/admin only — hidden from student)</label>
+              <textarea id="staffUpdateNotes" rows="2" placeholder="Internal tracking notes…"></textarea>
+            </div>
+          </div>
+          <div class="upd-actions">
+            <button class="btn ghost" onclick="closeStaffModal()">Cancel</button>
+            <button class="btn primary" onclick="submitStaffUpdate()">💾 Save Changes</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATION PANEL -->
+  <div id="notifPanel" class="notif-panel hidden">
+    <div class="notif-header">
+      <h4>Notifications</h4>
+      <button class="btn ghost small" onclick="markAllRead()">Mark all read</button>
+      <button class="btn ghost small" onclick="closeNotifications()">✕</button>
+    </div>
+    <div id="notifList" class="notif-list"></div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
