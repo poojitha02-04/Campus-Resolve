@@ -23,70 +23,18 @@ The application follows a client-server architecture. The frontend communicates 
 
 ```mermaid
 flowchart TB
-    subgraph USERS["USER ROLES"]
-        S["Student"]
-        A["Authority"]
-        H["HOD"]
-        P["Principal"]
-        AD["Admin"]
-    end
+    U["Users<br/>Student | Staff | Admin"]
+    F["Frontend<br/>HTML, CSS, JavaScript"]
+    B["Backend<br/>FastAPI REST API"]
+    M["Machine Learning<br/>Category, Priority, Duplicate Detection"]
+    D[("SQLite Database")]
+    X["File Attachments"]
 
-    subgraph FRONTEND["FRONTEND - HTML, CSS, JavaScript"]
-        UI["Student Portal | Staff Portal | Admin Portal"]
-    end
-
-    subgraph BACKEND["BACKEND - FASTAPI"]
-        API["REST API"]
-        AUTH["Authentication and RBAC"]
-        CM["Complaint Management"]
-        ML["Machine Learning Services"]
-        WF["Workflow and SLA Management"]
-        AN["Analytics and Audit Logs"]
-        NT["In-App Notifications"]
-    end
-
-    subgraph MACHINE_LEARNING["MACHINE LEARNING"]
-        C["Category Classification"]
-        PR["Priority Prediction"]
-        D["Duplicate Detection"]
-    end
-
-    subgraph STORAGE["DATABASE AND FILE STORAGE"]
-        DB[("SQLite Database")]
-        FS["Complaint Attachments"]
-        MODEL["Trained ML Models"]
-    end
-
-    S --> UI
-    A --> UI
-    H --> UI
-    P --> UI
-    AD --> UI
-
-    UI <--> API
-
-    API --> AUTH
-    API --> CM
-    API --> ML
-    API --> WF
-    API --> AN
-    API --> NT
-
-    ML --> C
-    ML --> PR
-    ML --> D
-
-    C --> MODEL
-    PR --> MODEL
-
-    AUTH <--> DB
-    CM <--> DB
-    WF <--> DB
-    AN <--> DB
-    NT --> DB
-
-    CM --> FS
-    CM --> WF
+    U --> F
+    F <--> B
+    B <--> M
+    B <--> D
+    B --> X
 ```
 
 ## Tech Stack
