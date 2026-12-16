@@ -1,120 +1,92 @@
+
 # Campus Resolve – AI-Assisted University Grievance Management System
 
-Campus Resolve is an AI-assisted university grievance management system designed to simplify and streamline the process of submitting, managing, tracking, and resolving student complaints. It provides a centralized platform connecting students, department authorities, Heads of Departments (HODs), principals, and administrators.
+Campus Resolve is an AI-assisted university grievance management system designed to simplify the submission, tracking, and resolution of student complaints. It connects students, department authorities, Heads of Departments (HODs), principals, and administrators through a centralized platform.
 
-The system uses machine learning to assist with complaint classification and priority prediction, while automated department routing, complaint lifecycle management, SLA tracking, and escalation workflows help improve grievance handling and transparency.
+Machine learning assists with complaint category classification and priority prediction. The system also supports department routing, complaint lifecycle tracking, SLA monitoring, and escalation workflows.
 
 ## Features
 
-### Student Portal
-- Student self-registration and authentication.
-- Login using email or admission number.
-- Submit grievances with descriptions and file attachments.
-- Anonymous complaint submission.
-- ML-based complaint category and priority suggestions.
-- View personal complaint statistics and complaint history.
-- Track complaint status through a detailed timeline.
-- Add public comments to complaints.
-- Reopen resolved complaints with a reason.
-- Rate resolved or closed complaints.
-
-### Authority Portal
-- Authority login and role-based access.
-- View assigned complaints and department complaint queues.
-- Update complaint status and priority.
-- Add remarks and internal notes.
-- Communicate through public and internal comments.
-- Review potential duplicate complaints.
-- Merge or reject duplicate suggestions within the permitted scope.
-- View assigned complaint statistics.
-
-### HOD Portal
-- View department-level grievance statistics.
-- Monitor monthly complaint trends and resolution rates.
-- Reassign complaints within the department.
-- Trigger manual complaint escalation.
-- Monitor department complaint progress.
-
-### Principal Portal
-- View university-wide grievance statistics.
-- Analyze department-wise complaint distribution and performance.
-- Access complaints escalated to higher levels or directly assigned.
-- Update complaint status and add internal notes.
-- Trigger manual escalation.
-
-### Admin Portal
-- View overall system metrics and analytics.
-- Monitor complaint statistics through six Chart.js charts.
-- View department performance.
-- Filter complaints and perform bulk status updates.
-- Manage student accounts, activation status, and setup tokens.
-- Create, update, and manage authority, HOD, and principal accounts.
-- Manage departments and SLA deadlines.
-- Access audit logs.
-- Export complaint data in CSV format.
-- Export analytics in JSON format.
-- Generate database backups with sensitive secrets excluded.
-- Switch between light and dark themes.
-
-### Machine Learning and Complaint Management
-- Automated complaint category classification.
-- Automated complaint priority prediction.
-- TF-IDF-based text feature extraction.
-- Logistic Regression classification models.
-- Confidence-based prediction thresholds.
-- Top-factor explainability for model predictions.
-- Cosine similarity-based duplicate complaint detection.
-- Automatic department routing based on complaint category.
-- Complaint assignment and lifecycle management.
-- State-machine-based complaint status transition validation.
-- Resolution time tracking.
-- SLA deadline monitoring.
-- Two-level escalation workflow: HOD followed by Principal.
-- Complaint status history and audit tracking.
-
-### Notification System
-- In-app notifications derived from complaint status history.
-- Notification updates polled by the frontend every 30 seconds.
+- **Centralized grievance management:** Submit, manage, track, and resolve student complaints through a single platform.
+- **AI-assisted classification:** Machine learning suggests complaint categories and priority levels from complaint text.
+- **Automatic department routing:** Complaints are routed to the relevant department based on their category.
+- **Complaint tracking:** Status history, timelines, comments, and resolution tracking provide visibility into complaint progress.
+- **Duplicate detection:** Similarity analysis identifies potentially duplicate complaints for staff review.
+- **SLA monitoring and escalation:** Deadline tracking supports escalation from HOD to Principal.
+- **Role-based dashboards:** Separate student, staff, and admin experiences provide role-specific workflows.
+- **Administration and reporting:** User and department management, analytics dashboards, audit logs, and data exports.
+- **In-app notifications:** Complaint status updates are surfaced through notifications polled by the frontend.
 
 ## System Architecture
 
-The system follows a client-server architecture. The frontend communicates with the FastAPI backend through REST APIs. The backend handles authentication, role-based access, complaint processing, machine learning predictions, database operations, and grievance workflows.
+The application follows a client-server architecture. The frontend communicates with the FastAPI backend through REST APIs. The backend coordinates authentication, grievance processing, machine learning, workflow management, and data persistence.
 
 ```mermaid
-flowchart TD
-    U[Users]
-    U --> S[Student Portal]
-    U --> A[Authority Portal]
-    U --> H[HOD Portal]
-    U --> P[Principal Portal]
-    U --> AD[Admin Portal]
+flowchart TB
+    subgraph USERS["USER ROLES"]
+        S["Student"]
+        A["Authority"]
+        H["HOD"]
+        P["Principal"]
+        AD["Admin"]
+    end
 
-    S --> FE[Frontend - HTML, CSS, JavaScript]
-    A --> FE
-    H --> FE
-    P --> FE
-    AD --> FE
+    subgraph FRONTEND["FRONTEND - HTML, CSS, JavaScript"]
+        UI["Student Portal | Staff Portal | Admin Portal"]
+    end
 
-    FE --> API[FastAPI REST API]
+    subgraph BACKEND["BACKEND - FASTAPI"]
+        API["REST API"]
+        AUTH["Authentication and RBAC"]
+        CM["Complaint Management"]
+        ML["Machine Learning Services"]
+        WF["Workflow and SLA Management"]
+        AN["Analytics and Audit Logs"]
+        NT["In-App Notifications"]
+    end
 
-    API --> AUTH[Authentication and RBAC]
-    API --> CR[Complaint Management]
-    API --> ML[Machine Learning Services]
-    API --> WF[Workflow and SLA Management]
-    API --> NOT[Notification and Audit Services]
+    subgraph MACHINE_LEARNING["MACHINE LEARNING"]
+        C["Category Classification"]
+        PR["Priority Prediction"]
+        D["Duplicate Detection"]
+    end
 
-    AUTH --> DB[(SQLite Database)]
-    CR --> DB
-    WF --> DB
-    NOT --> DB
+    subgraph STORAGE["DATABASE AND FILE STORAGE"]
+        DB[("SQLite Database")]
+        FS["Complaint Attachments"]
+        MODEL["Trained ML Models"]
+    end
 
-    ML --> CAT[Category Classification]
-    ML --> PRI[Priority Prediction]
-    ML --> DUP[Duplicate Detection]
+    S --> UI
+    A --> UI
+    H --> UI
+    P --> UI
+    AD --> UI
 
-    CR --> FILE[File Attachment Storage]
-    CR --> ROUTE[Department Routing and Assignment]
-    WF --> ESC[Escalation Management]
+    UI <--> API
+
+    API --> AUTH
+    API --> CM
+    API --> ML
+    API --> WF
+    API --> AN
+    API --> NT
+
+    ML --> C
+    ML --> PR
+    ML --> D
+
+    C --> MODEL
+    PR --> MODEL
+
+    AUTH <--> DB
+    CM <--> DB
+    WF <--> DB
+    AN <--> DB
+    NT --> DB
+
+    CM --> FS
+    CM --> WF
 ```
 
 ## Tech Stack
@@ -128,81 +100,77 @@ flowchart TD
 | **Data Processing** | NumPy, Pandas |
 | **Authentication** | JWT, bcrypt |
 | **Data Visualization** | Chart.js |
-| **API Testing** | Pytest, HTTPX, FastAPI TestClient |
+| **Testing** | Pytest, HTTPX, FastAPI TestClient |
 | **Version Control** | Git, GitHub |
 
 ## User Roles
 
-The application supports five distinct user roles across three main portal experiences.
+The application supports five roles across three portal experiences:
 
-| Role | Portal | Responsibilities |
-|---|---|---|
-| **Student** | Student Portal | Submit grievances, track progress, comment, and provide feedback |
-| **Authority** | Staff Portal | Handle assigned complaints and update complaint progress |
-| **HOD** | Staff Portal | Manage department grievances and escalations |
-| **Principal** | Staff Portal | Monitor university-level grievances and higher-level escalations |
-| **Admin** | Admin Portal | Manage users, departments, SLAs, complaints, and system analytics |
+| Portal | Roles |
+|---|---|
+| **Student Portal** | Student |
+| **Staff Portal** | Authority, HOD, Principal |
+| **Admin Portal** | Admin |
+
+Role-based access control ensures that users can access only the operations and information permitted for their role.
 
 ## Machine Learning Models
 
-Campus Resolve uses machine learning to assist with complaint categorization and priority prediction.
+Campus Resolve uses two Logistic Regression models with TF-IDF text features.
 
 ### 1. Complaint Category Classification
-- Algorithm: Logistic Regression.
-- Feature extraction: TF-IDF.
-- Number of categories: 6.
-- Training samples: 536.
-- Held-out test accuracy: 85.58%.
+
+- **Algorithm:** Logistic Regression
+- **Number of categories:** 6
+- **Training samples:** 536
+- **Held-out test accuracy:** 85.58%
 
 ### 2. Complaint Priority Prediction
-- Algorithm: Logistic Regression.
-- Feature extraction: TF-IDF.
-- Number of priority classes: 3.
-- Training samples: 75.
-- Held-out test accuracy: 93.33%.
+
+- **Algorithm:** Logistic Regression
+- **Number of priority classes:** 3
+- **Training samples:** 75
+- **Held-out test accuracy:** 93.33%
 
 ### Additional ML Capabilities
+
+- TF-IDF text feature extraction.
 - StratifiedGroupKFold-based model evaluation.
 - Confidence thresholds for prediction suggestions.
-- Top-factor explainability.
+- Top-factor explainability for model predictions.
 - TF-IDF cosine similarity for duplicate complaint detection.
 
 *The reported accuracy values are from the project's held-out evaluation results.*
 
-## Complaint Lifecycle and Escalation
+## Complaint Workflow and Escalation
 
-The system manages complaints through a controlled lifecycle with validated status transitions.
+1. A student submits a grievance through the Student Portal.
+2. The ML models suggest a complaint category and priority.
+3. The system routes the complaint to the relevant department and authority.
+4. Staff review the complaint and update its status.
+5. Complaint updates are recorded in the status history and made available to the student.
+6. SLA deadlines are monitored, with escalation to the HOD and then the Principal when required.
+7. After resolution, the student can rate the complaint.
 
-1. A student submits a complaint through the student portal.
-2. The ML service suggests a complaint category and priority.
-3. The system routes the complaint to the appropriate department.
-4. The complaint is assigned to the relevant authority.
-5. The authority reviews the complaint and updates its status.
-6. The complaint's progress is recorded in its status history.
-7. SLA deadlines are monitored for overdue complaints.
-8. Escalation can proceed to the HOD and then the Principal.
-9. The complaint is resolved and the student can provide a rating.
-
-The system supports startup-based and manually triggered SLA escalation checks. It does not currently run a periodic background escalation scheduler.
+SLA escalation checks are triggered at application startup or manually. A periodic background escalation scheduler is not currently implemented.
 
 ## Database and Data Management
 
-The application uses SQLite with SQLAlchemy for database operations.
+The application uses SQLite with SQLAlchemy. Its data includes:
 
-Key data areas include:
 - User accounts and role information.
 - Department information.
-- Complaint records and attachments.
+- Complaint records and attachment references.
 - Complaint status history.
-- Complaint comments and internal notes.
-- SLA and escalation information.
+- Public comments and internal notes.
+- SLA deadlines and escalation information.
 - Audit records.
 
 ## Project Structure
 
 ```text
 Campus-Resolve/
-│
 ├── backend/
 │   ├── app/
 │   │   ├── routes/
@@ -216,13 +184,10 @@ Campus-Resolve/
 │   │   ├── database.py
 │   │   ├── models.py
 │   │   └── schemas.py
-│   │
 │   ├── tests/
-│   ├── backups/
 │   ├── migrate_lifecycle_columns.py
 │   ├── requirements.txt
 │   └── .env.example
-│
 ├── frontend/
 │   ├── admin-dashboard.html
 │   ├── admin-login.html
@@ -233,27 +198,26 @@ Campus-Resolve/
 │   ├── student-dashboard.html
 │   ├── script.js
 │   └── style.css
-│
 ├── .gitignore
 └── README.md
 ```
 
 ## Testing
 
-The project includes automated tests covering authentication, database operations, complaint workflows, lifecycle management, analytics, and unified login.
+The automated test suite covers authentication, database operations, complaint workflows, lifecycle management, analytics, and unified authentication.
 
-**Latest verified test results:**
-- Total tests passed: 36
-- Failed tests: 0
-- Test framework: Pytest
+- **Tests passed:** 36
+- **Tests failed:** 0
+- **Testing framework:** Pytest
 
 ## How to Run the Project
 
 ### Prerequisites
 
-- Python 3.10 or later (use a version compatible with the project's dependencies).
+- Python installed with compatibility for the project's dependencies.
 - Git.
 - A modern web browser.
+- VS Code Live Server or another static frontend server.
 
 ### 1. Clone the Repository
 
@@ -271,7 +235,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Create a local `.env` file using `.env.example` as a reference and configure the required application settings and database connection.
+Create a local `.env` file using `.env.example` as a reference and configure the required environment variables.
 
 Start the FastAPI server:
 
@@ -284,23 +248,21 @@ uvicorn app.main:app --reload
 
 ### 3. Frontend Setup
 
-Open another terminal and navigate to the frontend directory:
+Open a second terminal and navigate to the frontend directory:
 
-```bash
+```powershell
 cd frontend
 ```
 
-Run the frontend using a local static development server, such as the VS Code Live Server extension.
-
-Open the local frontend URL provided by the server.
+Open the frontend using VS Code Live Server or another static file server. Use the local URL provided by that server.
 
 ## Security and Configuration
 
-- Environment variables are used for application secrets and configuration.
-- Passwords are stored using bcrypt hashing.
-- JWT-based authentication is used for user sessions.
-- Role-based access control restricts access to role-specific operations.
-- Local database files, environment secrets, backups, and uploaded files should not be committed to the public repository.
+- Application secrets and configuration are stored in environment variables.
+- Passwords are hashed using bcrypt.
+- JWT is used for authentication.
+- Role-based access control protects role-specific operations.
+- Local environment files, database files, backups, and uploaded files should remain excluded from the public repository.
 
 ## GitHub Repository
 
@@ -308,4 +270,5 @@ Open the local frontend URL provided by the server.
 
 ---
 
-Campus Resolve brings together machine learning-assisted complaint processing, centralized grievance management, role-based dashboards, and structured escalation workflows to make university grievance handling more organized, transparent, and efficient.
+Campus Resolve combines machine learning-assisted complaint processing with centralized grievance management, role-based access, analytics, and structured escalation workflows to support more organized and transparent university grievance handling.
+```
