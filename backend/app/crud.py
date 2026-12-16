@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 import random
 from typing import List, Optional
@@ -184,6 +184,11 @@ def serialize_complaint(c: Complaint, viewer: Optional[User] = None, include_nes
 
     merged_code = c.merged_into_rel.complaint_id if getattr(c, "merged_into_rel", None) else None
 
+    res_secs = c.resolution_time_seconds
+    if res_secs is None and c.status == "Resolved" and c.resolved_at and c.created_at:
+        res_secs = max(0, int((_as_utc(c.resolved_at) - _as_utc(c.created_at)).total_seconds()))
+    res_hours = round(res_secs / 3600.0, 2) if res_secs is not None else None
+
     return {
         "id": c.id,
         "complaint_id": c.complaint_id,
@@ -203,6 +208,9 @@ def serialize_complaint(c: Complaint, viewer: Optional[User] = None, include_nes
         "resolution_remarks": c.resolution_remarks,
         "internal_notes": None if is_student_viewer else c.internal_notes,
         "reopen_reason": c.reopen_reason,
+        "is_reopened": bool(getattr(c, "is_reopened", False)),
+        "reopen_count": int(getattr(c, "reopen_count", 0) or 0),
+        "reopened_at": getattr(c, "reopened_at", None),
         "assigned_to": c.authority_rel.name if c.authority_rel else None,
         "assigned_staff_id": c.assigned_authority_id,
         "assigned_authority_id": c.assigned_authority_id,
@@ -220,6 +228,8 @@ def serialize_complaint(c: Complaint, viewer: Optional[User] = None, include_nes
         "merged_into_complaint_id": merged_code,
         "created_at": c.created_at,
         "resolved_at": c.resolved_at,
+        "resolution_time_seconds": res_secs,
+        "resolution_time_hours": res_hours,
         "timeline": timeline,
         "comments": comments,
     }
@@ -496,43 +506,11 @@ def generate_complaint_id() -> str:
     return f"GE-{datetime.now().strftime('%Y%m%d%H%M%S')}-{random.randint(100, 999)}"
 
 
-def predict_priority(title: str, description: str) -> str:
-    text = f"{title or ''} {description or ''}".strip()
-    return predict_priority_details(text)["predicted_priority"]
-
-
 def get_sla_deadline(category: str, dept: Optional[Department] = None) -> datetime:
     if dept and dept.deadline_hours:
         return utcnow() + timedelta(hours=dept.deadline_hours)
     days = SLA_DAYS.get(category, 3)
     return utcnow() + timedelta(days=days)
-
-
-def detect_duplicates(db: Session, title: str, description: str, student_id: int) -> List[str]:
-    words = set(title.lower().split())
-    stop_words = {"the", "a", "an", "is", "in", "on", "at", "my", "i", "not", "and", "or", "of"}
-    key_words = words - stop_words
-    if len(key_words) < 2:
-        return []
-
-    recent_complaints = (
-        db.query(Complaint)
-        .filter(
-            Complaint.student_id == student_id,
-            Complaint.status.in_(["Pending", "Assigned", "In Progress"]),
-        )
-        .order_by(desc(Complaint.created_at))
-        .limit(20)
-        .all()
-    )
-
-    duplicates = []
-    for c in recent_complaints:
-        existing_words = set(c.title.lower().split()) - stop_words
-        overlap = key_words & existing_words
-        if len(overlap) >= max(2, len(key_words) // 2):
-            duplicates.append(c.complaint_id)
-    return duplicates
 
 
 # ── Complaint CRUD ────────────────────────────────────────────────────────────
@@ -672,6 +650,16 @@ def get_complaints_filtered(
     return q.order_by(desc(Complaint.created_at)).offset(skip).limit(limit).all()
 
 
+ALLOWED_STATUS_TRANSITIONS = {
+    "Pending": {"Assigned", "In Progress", "Escalated", "Resolved", "Closed"},
+    "Assigned": {"In Progress", "Escalated", "Resolved", "Closed"},
+    "In Progress": {"Assigned", "Escalated", "Resolved", "Closed"},
+    "Escalated": {"Assigned", "In Progress", "Resolved", "Closed"},
+    "Resolved": {"Closed"},  # Reopening Resolved -> Pending is handled via reopen_complaint()
+    "Closed": set(),
+}
+
+
 def update_complaint_status(
     db: Session,
     complaint_id: str,
@@ -689,7 +677,33 @@ def update_complaint_status(
             raise ValueError("Resolution remarks are required before resolving a complaint")
 
     old_status = c.status
-    c.status = update_data.status
+    new_status = update_data.status
+    target_auth_id = update_data.assigned_authority_id or update_data.assigned_staff_id
+    target_dept_id = update_data.department_id
+
+    has_reassignment = (
+        (target_auth_id is not None and target_auth_id != c.assigned_authority_id)
+        or (target_dept_id is not None and target_dept_id != c.department_id)
+        or (update_data.assigned_department is not None)
+    )
+    has_metadata_change = (
+        has_reassignment
+        or (update_data.priority is not None and update_data.priority != c.priority)
+        or (remarks is not None and remarks.strip() != (c.resolution_remarks or "").strip())
+        or (update_data.internal_notes is not None and update_data.internal_notes != c.internal_notes)
+    )
+
+    if old_status == new_status:
+        if old_status in ("Resolved", "Closed") or not has_metadata_change:
+            raise ValueError(f"Duplicate status transition: complaint is already {old_status}")
+    else:
+        allowed_targets = ALLOWED_STATUS_TRANSITIONS.get(old_status, set())
+        if new_status not in allowed_targets:
+            if old_status == "Resolved" and new_status == "Pending":
+                raise ValueError("Resolved complaints can only be reopened by the student via the reopen action")
+            raise ValueError(f"Invalid status transition from '{old_status}' to '{new_status}'")
+
+    c.status = new_status
 
     if remarks is not None:
         c.resolution_remarks = remarks.strip()
@@ -698,7 +712,6 @@ def update_complaint_status(
     if update_data.priority is not None:
         c.priority = update_data.priority
 
-    target_auth_id = update_data.assigned_authority_id or update_data.assigned_staff_id
     if target_auth_id is not None:
         auth_user = get_staff_by_id(db, target_auth_id)
         if not auth_user:
@@ -721,32 +734,46 @@ def update_complaint_status(
         c.department_id = dept.id
 
     now = utcnow()
-    if update_data.status == "Escalated":
+    if new_status == "Escalated":
         c.is_escalated = True
         if (c.escalation_level or 0) < 2:
             c.escalation_level = 2
         if not c.escalated_at:
             c.escalated_at = now
         c.resolved_at = None
-    elif update_data.status in ("Resolved", "Closed"):
+        c.resolution_time_seconds = None
+    elif new_status == "Resolved":
+        if old_status != "Resolved" or not c.resolved_at:
+            c.resolved_at = now
+        created_utc = _as_utc(c.created_at) or now
+        c.resolution_time_seconds = max(0, int((_as_utc(c.resolved_at) - created_utc).total_seconds()))
+        c.is_reopened = False
+    elif new_status == "Closed":
         if not c.resolved_at:
             c.resolved_at = now
+        c.is_reopened = False
     else:
         c.resolved_at = None
+        c.resolution_time_seconds = None
 
-    if c.deadline_at and now > _as_utc(c.deadline_at) and update_data.status not in ("Resolved", "Closed"):
+    if c.deadline_at and now > _as_utc(c.deadline_at) and new_status not in ("Resolved", "Closed"):
         c.sla_breached = True
 
-    desc_text = f"Status changed from {old_status} to {update_data.status}."
-    if update_data.status == "Escalated":
+    if old_status == new_status:
+        event_name = "Reassigned" if has_reassignment else "Updated"
+        desc_text = f"Complaint updated while status remained {new_status}."
+    else:
+        event_name = new_status
+        desc_text = f"Status changed from {old_status} to {new_status}."
+    if new_status == "Escalated" and old_status != "Escalated":
         desc_text += f" Escalation level set to {c.escalation_level}."
     if remarks:
         desc_text += f" Remarks: {remarks}"
     add_history_entry(
         db=db,
         complaint_db_id=c.id,
-        event=update_data.status,
-        status=update_data.status,
+        event=event_name,
+        status=new_status,
         escalation_level=c.escalation_level or 0,
         remarks=desc_text,
         changed_by_id=actor.id,
@@ -784,9 +811,14 @@ def reopen_complaint(
     c = get_complaint_by_id(db, complaint_id)
     if not c or c.student_id != student.id or c.status != "Resolved":
         return None
+    now = utcnow()
     c.status = "Pending"
     c.reopen_reason = reason.strip()
+    c.is_reopened = True
+    c.reopen_count = (c.reopen_count or 0) + 1
+    c.reopened_at = now
     c.resolved_at = None
+    c.resolution_time_seconds = None
 
     actor_display = "Anonymous Student" if c.is_anonymous else student.name
     add_history_entry(
@@ -833,27 +865,41 @@ def bulk_update_complaints(
     now = utcnow()
     for cid in complaint_ids:
         c = get_complaint_by_id(db, cid)
-        if c:
-            old = c.status
-            c.status = status
-            if admin_remarks:
-                c.resolution_remarks = admin_remarks
-            if status in ("Resolved", "Closed") and not c.resolved_at:
+        if not c:
+            continue
+        old = c.status
+        if old == status:
+            continue
+        allowed_targets = ALLOWED_STATUS_TRANSITIONS.get(old, set())
+        if status not in allowed_targets:
+            raise ValueError(f"Invalid status transition for {cid}: '{old}' -> '{status}'")
+        c.status = status
+        if admin_remarks:
+            c.resolution_remarks = admin_remarks.strip()
+        if status == "Resolved":
+            c.resolved_at = now
+            created_utc = _as_utc(c.created_at) or now
+            c.resolution_time_seconds = max(0, int((now - created_utc).total_seconds()))
+            c.is_reopened = False
+        elif status == "Closed":
+            if not c.resolved_at:
                 c.resolved_at = now
-            elif status not in ("Resolved", "Closed"):
-                c.resolved_at = None
-            add_history_entry(
-                db=db,
-                complaint_db_id=c.id,
-                event=status,
-                status=status,
-                escalation_level=c.escalation_level or 0,
-                remarks=f"Bulk update: {old} → {status}",
-                changed_by_id=actor.id,
-                performed_by_name=actor.name,
-                performed_by_role=actor.role,
-            )
-            count += 1
+            c.is_reopened = False
+        else:
+            c.resolved_at = None
+            c.resolution_time_seconds = None
+        add_history_entry(
+            db=db,
+            complaint_db_id=c.id,
+            event=status,
+            status=status,
+            escalation_level=c.escalation_level or 0,
+            remarks=f"Bulk update: {old} → {status}",
+            changed_by_id=actor.id,
+            performed_by_name=actor.name,
+            performed_by_role=actor.role,
+        )
+        count += 1
     db.commit()
     return count
 
@@ -1030,118 +1076,258 @@ def get_comments(
 
 
 # ── Stats & Analytics ─────────────────────────────────────────────────────────
-def get_complaint_statistics(db: Session) -> dict:
-    total = db.query(Complaint).count()
-    pending = db.query(Complaint).filter(Complaint.status == "Pending").count()
-    assigned = db.query(Complaint).filter(Complaint.status == "Assigned").count()
-    in_progress = db.query(Complaint).filter(Complaint.status == "In Progress").count()
-    resolved = db.query(Complaint).filter(Complaint.status == "Resolved").count()
-    escalated = db.query(Complaint).filter(Complaint.status == "Escalated").count()
-    closed = db.query(Complaint).filter(Complaint.status == "Closed").count()
-    cat_stats = db.query(Complaint.category, func.count(Complaint.id)).group_by(Complaint.category).all()
-    pri_stats = db.query(Complaint.priority, func.count(Complaint.id)).group_by(Complaint.priority).all()
+def _resolution_seconds_for(c: Complaint) -> Optional[float]:
+    """Return resolution duration in seconds strictly for genuinely Resolved complaints."""
+    if c.status != "Resolved":
+        return None
+    if c.resolution_time_seconds is not None:
+        return float(max(0, c.resolution_time_seconds))
+    if c.resolved_at and c.created_at:
+        diff = (_as_utc(c.resolved_at) - _as_utc(c.created_at)).total_seconds()
+        return float(max(0, diff))
+    return None
+
+
+def compute_complaint_metrics(rows: List[Complaint], now: Optional[datetime] = None) -> dict:
+    """Compute real-time statistics directly from a list of Complaint ORM records."""
+    ref_now = now or utcnow()
+    total = len(rows)
+    pending = sum(1 for c in rows if c.status in ("Pending", "Assigned"))
+    in_progress = sum(1 for c in rows if c.status == "In Progress")
+    resolved = sum(1 for c in rows if c.status == "Resolved")
+    escalated = sum(1 for c in rows if c.status == "Escalated")
+    closed = sum(1 for c in rows if c.status == "Closed")
+    reopened = sum(
+        1
+        for c in rows
+        if bool(getattr(c, "is_reopened", False)) and c.status not in ("Resolved", "Closed")
+    )
+    total_reopened = sum(1 for c in rows if int(getattr(c, "reopen_count", 0) or 0) > 0)
+    overdue = sum(
+        1
+        for c in rows
+        if c.status not in ("Resolved", "Closed")
+        and (
+            bool(c.sla_breached)
+            or (c.deadline_at is not None and _as_utc(c.deadline_at) < ref_now)
+        )
+    )
+    resolution_pct = round((resolved / total) * 100, 1) if total else 0.0
+
+    res_secs = [s for s in (_resolution_seconds_for(c) for c in rows) if s is not None]
+    avg_res_secs = round(sum(res_secs) / len(res_secs), 1) if res_secs else 0.0
+    avg_res_hours = round(avg_res_secs / 3600.0, 2) if res_secs else 0.0
+    avg_res_days = round(avg_res_secs / 86400.0, 2) if res_secs else 0.0
+
+    cat_counts = dict(Counter(c.category for c in rows if c.category))
+    pri_counts = dict(Counter(c.priority for c in rows if c.priority))
+    status_counts = dict(Counter(c.status for c in rows if c.status))
+
     return {
         "total": total,
-        "pending": pending + assigned,
+        "pending": pending,
         "in_progress": in_progress,
         "resolved": resolved,
+        "reopened": reopened,
+        "total_reopened": total_reopened,
         "escalated": escalated,
         "closed": closed,
-        "by_category": {c: n for c, n in cat_stats},
-        "by_priority": {p: n for p, n in pri_stats},
+        "overdue": overdue,
+        "resolution_percentage": resolution_pct,
+        "resolution_rate": resolution_pct,
+        "avg_resolution_seconds": avg_res_secs,
+        "avg_resolution_hours": avg_res_hours,
+        "avg_resolution_days": avg_res_days,
+        "by_category": cat_counts,
+        "by_priority": pri_counts,
+        "by_status": status_counts,
     }
 
 
-def get_analytics(db: Session) -> dict:
-    total = db.query(Complaint).count()
-    resolved = db.query(Complaint).filter(Complaint.status.in_(["Resolved", "Closed"])).count()
-    escalated = db.query(Complaint).filter(Complaint.status == "Escalated").count()
+def _filtered_complaints_for_stats(
+    db: Session,
+    student_id: Optional[int] = None,
+    department_id: Optional[int] = None,
+    assigned_authority_id: Optional[int] = None,
+) -> List[Complaint]:
+    q = db.query(Complaint).options(
+        joinedload(Complaint.department_rel),
+        joinedload(Complaint.authority_rel),
+    )
+    if student_id is not None:
+        q = q.filter(Complaint.student_id == student_id)
+    if department_id is not None:
+        q = q.filter(Complaint.department_id == department_id)
+    if assigned_authority_id is not None:
+        q = q.filter(Complaint.assigned_authority_id == assigned_authority_id)
+    return q.all()
 
-    cat_data = db.query(Complaint.category, func.count(Complaint.id)).group_by(Complaint.category).all()
-    pri_data = db.query(Complaint.priority, func.count(Complaint.id)).group_by(Complaint.priority).all()
-    sts_data = db.query(Complaint.status, func.count(Complaint.id)).group_by(Complaint.status).all()
 
-    monthly = (
-        db.query(
-            func.strftime("%Y-%m", Complaint.created_at).label("month"),
-            func.count(Complaint.id).label("count"),
+def get_complaint_statistics(
+    db: Session,
+    student_id: Optional[int] = None,
+    department_id: Optional[int] = None,
+    assigned_authority_id: Optional[int] = None,
+) -> dict:
+    rows = _filtered_complaints_for_stats(
+        db,
+        student_id=student_id,
+        department_id=department_id,
+        assigned_authority_id=assigned_authority_id,
+    )
+    m = compute_complaint_metrics(rows)
+    return {
+        "total": m["total"],
+        "pending": m["pending"],
+        "in_progress": m["in_progress"],
+        "resolved": m["resolved"],
+        "reopened": m["reopened"],
+        "total_reopened": m["total_reopened"],
+        "escalated": m["escalated"],
+        "closed": m["closed"],
+        "overdue": m["overdue"],
+        "resolution_percentage": m["resolution_percentage"],
+        "resolution_rate": m["resolution_rate"],
+        "avg_resolution_hours": m["avg_resolution_hours"],
+        "avg_resolution_days": m["avg_resolution_days"],
+        "by_category": m["by_category"],
+        "by_priority": m["by_priority"],
+    }
+
+
+def get_analytics(
+    db: Session,
+    department_id: Optional[int] = None,
+    assigned_authority_id: Optional[int] = None,
+) -> dict:
+    now = utcnow()
+    rows = _filtered_complaints_for_stats(
+        db,
+        department_id=department_id,
+        assigned_authority_id=assigned_authority_id,
+    )
+    m = compute_complaint_metrics(rows, now=now)
+
+    # Monthly trend (count submitted, resolved, reopened per YYYY-MM)
+    monthly_buckets = defaultdict(lambda: {"count": 0, "resolved": 0, "reopened": 0})
+    for c in rows:
+        dt = _as_utc(c.created_at)
+        if not dt:
+            continue
+        key = dt.strftime("%Y-%m")
+        monthly_buckets[key]["count"] += 1
+        if c.status == "Resolved":
+            monthly_buckets[key]["resolved"] += 1
+        if bool(getattr(c, "is_reopened", False)) and c.status not in ("Resolved", "Closed"):
+            monthly_buckets[key]["reopened"] += 1
+    monthly_trend = [
+        {"month": k, **monthly_buckets[k]} for k in sorted(monthly_buckets.keys())
+    ][-12:]
+
+    # Department performance (strictly Resolved counts as resolved)
+    dept_q = db.query(Department).order_by(Department.name)
+    if department_id is not None:
+        dept_q = dept_q.filter(Department.id == department_id)
+    departments = dept_q.all()
+
+    by_dept_id = defaultdict(list)
+    unassigned_rows = []
+    for c in rows:
+        if c.department_id is not None:
+            by_dept_id[c.department_id].append(c)
+        else:
+            unassigned_rows.append(c)
+
+    department_performance = []
+    for d in departments:
+        dm = compute_complaint_metrics(by_dept_id.get(d.id, []), now=now)
+        department_performance.append(
+            {
+                "department_id": d.id,
+                "department": d.name,
+                "code": d.code,
+                "total": dm["total"],
+                "pending": dm["pending"],
+                "in_progress": dm["in_progress"],
+                "resolved": dm["resolved"],
+                "reopened": dm["reopened"],
+                "overdue": dm["overdue"],
+                "escalated": dm["escalated"],
+                "closed": dm["closed"],
+                "resolution_rate": dm["resolution_percentage"],
+                "avg_resolution_hours": dm["avg_resolution_hours"],
+                "avg_resolution_days": dm["avg_resolution_days"],
+            }
         )
-        .group_by("month")
-        .order_by("month")
-        .all()
-    )
+    if unassigned_rows and department_id is None:
+        um = compute_complaint_metrics(unassigned_rows, now=now)
+        department_performance.append(
+            {
+                "department_id": None,
+                "department": "Unassigned",
+                "code": "UNASSIGNED",
+                "total": um["total"],
+                "pending": um["pending"],
+                "in_progress": um["in_progress"],
+                "resolved": um["resolved"],
+                "reopened": um["reopened"],
+                "overdue": um["overdue"],
+                "escalated": um["escalated"],
+                "closed": um["closed"],
+                "resolution_rate": um["resolution_percentage"],
+                "avg_resolution_hours": um["avg_resolution_hours"],
+                "avg_resolution_days": um["avg_resolution_days"],
+            }
+        )
 
-    all_dept_complaints = (
-        db.query(Department.name, Complaint.status, func.count(Complaint.id))
-        .outerjoin(Department, Complaint.department_id == Department.id)
-        .group_by(Department.name, Complaint.status)
-        .all()
-    )
-    dept_agg = defaultdict(lambda: {"total": 0, "resolved": 0, "escalated": 0})
-    for dept_name, status, cnt in all_dept_complaints:
-        dept = dept_name or "Unassigned"
-        dept_agg[dept]["total"] += cnt
-        if status in ("Resolved", "Closed"):
-            dept_agg[dept]["resolved"] += cnt
-        if status == "Escalated":
-            dept_agg[dept]["escalated"] += cnt
-    dept_data = [(k, v["total"], v["resolved"], v["escalated"]) for k, v in dept_agg.items()]
+    sla_breached = sum(1 for c in rows if bool(c.sla_breached))
+    rating_vals = [c.rating for c in rows if c.rating is not None]
+    avg_rating = round(sum(rating_vals) / len(rating_vals), 2) if rating_vals else 0
 
-    resolved_list = (
-        db.query(Complaint)
-        .filter(Complaint.status.in_(["Resolved", "Closed"]), Complaint.resolved_at != None)
-        .all()
-    )
-    avg_days = 0.0
-    if resolved_list:
-        days = [
-            (_as_utc(c.resolved_at) - _as_utc(c.created_at)).days
-            for c in resolved_list
-            if c.resolved_at and c.created_at and _as_utc(c.resolved_at) > _as_utc(c.created_at)
-        ]
-        avg_days = round(sum(days) / len(days), 1) if days else 0.0
-
-    sla_breached = db.query(Complaint).filter(Complaint.sla_breached == True).count()
-    ratings = db.query(func.avg(Complaint.rating)).filter(Complaint.rating != None).scalar()
-    avg_rating = round(float(ratings), 2) if ratings else 0
-
-    staff_all = (
-        db.query(User.name, Complaint.status)
-        .join(User, Complaint.assigned_authority_id == User.id)
-        .all()
-    )
-    sp = defaultdict(lambda: {"total": 0, "resolved": 0})
-    for staff_name, status in staff_all:
-        sp[staff_name]["total"] += 1
-        if status in ("Resolved", "Closed"):
-            sp[staff_name]["resolved"] += 1
-    staff_perf = [(k, v["total"], v["resolved"]) for k, v in sorted(sp.items(), key=lambda x: -x[1]["total"])[:10]]
+    sp = defaultdict(lambda: {"total": 0, "resolved": 0, "overdue": 0})
+    for c in rows:
+        if c.authority_rel:
+            sname = c.authority_rel.name
+            sp[sname]["total"] += 1
+            if c.status == "Resolved":
+                sp[sname]["resolved"] += 1
+            if c.status not in ("Resolved", "Closed") and (
+                bool(c.sla_breached) or (c.deadline_at is not None and _as_utc(c.deadline_at) < now)
+            ):
+                sp[sname]["overdue"] += 1
+    staff_perf = [
+        {
+            "staff": s,
+            "total": v["total"],
+            "resolved": v["resolved"],
+            "overdue": v["overdue"],
+            "resolution_rate": round(v["resolved"] / v["total"] * 100, 1) if v["total"] else 0.0,
+        }
+        for s, v in sorted(sp.items(), key=lambda x: -x[1]["total"])[:10]
+    ]
 
     return {
-        "total": total,
-        "resolved": resolved,
-        "escalated": escalated,
+        "total": m["total"],
+        "pending": m["pending"],
+        "in_progress": m["in_progress"],
+        "resolved": m["resolved"],
+        "reopened": m["reopened"],
+        "total_reopened": m["total_reopened"],
+        "escalated": m["escalated"],
+        "closed": m["closed"],
+        "overdue": m["overdue"],
         "sla_breached": sla_breached,
-        "resolution_rate": round(resolved / total * 100, 1) if total else 0,
-        "avg_resolution_days": avg_days,
+        "resolution_percentage": m["resolution_percentage"],
+        "resolution_rate": m["resolution_rate"],
+        "avg_resolution_hours": m["avg_resolution_hours"],
+        "avg_resolution_days": m["avg_resolution_days"],
         "avg_rating": avg_rating,
-        "by_category": [{"category": c, "count": n} for c, n in cat_data],
-        "by_priority": [{"priority": p, "count": n} for p, n in pri_data],
-        "by_status": [{"status": s, "count": n} for s, n in sts_data],
-        "monthly_trend": [{"month": m, "count": c} for m, c in monthly][-6:],
-        "department_performance": [
-            {
-                "department": d or "Unassigned",
-                "total": t,
-                "resolved": int(r or 0),
-                "escalated": int(e or 0),
-                "resolution_rate": round(int(r or 0) / t * 100, 1) if t else 0,
-            }
-            for d, t, r, e in dept_data
-        ],
-        "staff_performance": [
-            {"staff": s, "total": t, "resolved": int(r or 0)} for s, t, r in staff_perf
-        ],
+        "by_category": [{"category": k, "count": v} for k, v in m["by_category"].items()],
+        "by_priority": [{"priority": k, "count": v} for k, v in m["by_priority"].items()],
+        "by_status": [{"status": k, "count": v} for k, v in m["by_status"].items()],
+        "monthly_trend": monthly_trend,
+        "department_performance": department_performance,
+        "staff_performance": staff_perf,
     }
 
 

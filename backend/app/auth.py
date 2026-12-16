@@ -7,13 +7,13 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
 from app.models import User
-from app.schemas import TokenData, validate_password_strength
+from app.schemas import TokenData
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
@@ -72,6 +72,57 @@ def decode_token(token: str) -> TokenData:
             detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+PORTAL_REDIRECT_MAP = {
+    "student": "student-dashboard.html",
+    "authority": "staff-dashboard.html",
+    "hod": "staff-dashboard.html",
+    "principal": "staff-dashboard.html",
+    "admin": "admin-dashboard.html",
+}
+
+
+def get_portal_redirect_url(role: str) -> str:
+    """Return the portal dashboard path for an authenticated user role."""
+    return PORTAL_REDIRECT_MAP.get(role, "index.html")
+
+
+def authenticate_user(identifier: str, password: str, db: Session) -> Optional[User]:
+    """
+    Unified authenticator across Student, Authority/HOD/Principal, and Admin accounts.
+    Matches email (case-insensitive), admission number, or admin username, then verifies bcrypt hash.
+    """
+    ident = (identifier or "").strip()
+    if not ident or not password:
+        return None
+
+    user = (
+        db.query(User)
+        .filter(
+            or_(
+                func.lower(User.email) == ident.lower(),
+                User.admission_number == ident,
+                (User.role == "admin") & (User.username == ident),
+            )
+        )
+        .first()
+    )
+    if not user:
+        return None
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated",
+        )
+    if user.role == "student" and (user.password_setup_required or not user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="First-time password setup required. Please use an admin-issued setup token.",
+        )
+    if not user.hashed_password or not verify_password(password, user.hashed_password):
+        return None
+    return user
 
 
 def authenticate_student(identifier: str, password: str, db: Session) -> Optional[User]:

@@ -27,7 +27,11 @@
     .stat-card.c-pend { border-top-color:#f59e0b; } .stat-card.c-pend .s-num { color:#d97706; }
     .stat-card.c-prog { border-top-color:#3b82f6; } .stat-card.c-prog .s-num { color:#2563eb; }
     .stat-card.c-res  { border-top-color:#22c55e; } .stat-card.c-res .s-num  { color:#16a34a; }
+    .stat-card.c-reop { border-top-color:#ec4899; } .stat-card.c-reop .s-num { color:#db2777; }
+    .stat-card.c-over { border-top-color:#ea580c; } .stat-card.c-over .s-num { color:#c2410c; }
     .stat-card.c-esc  { border-top-color:#ef4444; } .stat-card.c-esc .s-num  { color:#dc2626; }
+    .stat-card.c-rate { border-top-color:#0d9488; } .stat-card.c-rate .s-num { color:#0f766e; }
+    .stat-card.c-time { border-top-color:#6366f1; } .stat-card.c-time .s-num { color:#4f46e5; }
 
     .complaints-table-wrap { overflow-x:auto; }
     .s-table { width:100%; border-collapse:collapse; font-size:.84rem; }
@@ -133,9 +137,25 @@
         <div class="s-num" id="staffResolved">0</div>
         <div class="s-label">Resolved</div>
       </div>
+      <div class="stat-card c-reop">
+        <div class="s-num" id="staffReopened">0</div>
+        <div class="s-label">Reopened</div>
+      </div>
+      <div class="stat-card c-over">
+        <div class="s-num" id="staffOverdue">0</div>
+        <div class="s-label">Overdue</div>
+      </div>
       <div class="stat-card c-esc">
         <div class="s-num" id="staffEscalated">0</div>
         <div class="s-label">Escalated</div>
+      </div>
+      <div class="stat-card c-rate">
+        <div class="s-num" id="staffResolutionRate">0%</div>
+        <div class="s-label">Resolution Rate</div>
+      </div>
+      <div class="stat-card c-time">
+        <div class="s-num" id="staffAvgResolution">0h</div>
+        <div class="s-label">Avg Resolution</div>
       </div>
     </div>
 
@@ -147,6 +167,10 @@
           <p class="subtitle" id="staffQueueSub">Review details, update status, add internal notes, and resolve with remarks.</p>
         </div>
         <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
+          <select id="staffFilterScope" onchange="filterStaffComplaints()" class="hidden" style="padding:7px 10px;border:1px solid #ddd6fe;border-radius:8px;font-size:.82rem;">
+            <option value="assigned">Assigned to Me</option>
+            <option value="all">All Department</option>
+          </select>
           <select id="staffFilterStatus" onchange="filterStaffComplaints()" style="padding:7px 10px;border:1px solid #ddd6fe;border-radius:8px;font-size:.82rem;">
             <option value="">All Status</option>
             <option>Pending</option>
@@ -189,12 +213,53 @@
     <div class="s-card" id="authorityReportsSection">
       <div class="s-card-header">
         <div>
-          <h2>Workload &amp; Escalation Summary</h2>
-          <p class="subtitle">Live status and priority breakdown scoped to your authorized queue.</p>
+          <h2 id="authoritySummaryTitle">Workload &amp; Escalation Summary</h2>
+          <p class="subtitle" id="authoritySummarySub">Live status and priority breakdown scoped to your authorized queue.</p>
         </div>
       </div>
       <div class="breakdown-grid" id="authorityBreakdown">
         <p class="text-muted">Loading summary…</p>
+      </div>
+      <div id="authorityDeptSection" class="hidden" style="margin-top:1.5rem;">
+        <h3 id="authorityDeptTitle" style="font-size:.95rem;color:#1e1b4b;margin-bottom:.75rem;">Department Resolution Performance</h3>
+        <div class="complaints-table-wrap">
+          <table class="s-table">
+            <thead>
+              <tr>
+                <th>Department</th>
+                <th>Total</th>
+                <th>Pending</th>
+                <th>In Progress</th>
+                <th>Resolved</th>
+                <th>Reopened</th>
+                <th>Overdue</th>
+                <th>Resolution Rate</th>
+                <th>Avg Resolution</th>
+              </tr>
+            </thead>
+            <tbody id="authorityDeptTableBody">
+              <tr><td colspan="9" class="empty">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div id="authorityMonthlySection" style="margin-top:1.5rem;">
+        <h3 style="font-size:.95rem;color:#1e1b4b;margin-bottom:.75rem;">Monthly Complaint Trends</h3>
+        <div class="complaints-table-wrap">
+          <table class="s-table">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th>Submitted</th>
+                <th>Resolved</th>
+                <th>Active Reopened</th>
+              </tr>
+            </thead>
+            <tbody id="authorityMonthlyBody">
+              <tr><td colspan="4" class="empty">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </main>

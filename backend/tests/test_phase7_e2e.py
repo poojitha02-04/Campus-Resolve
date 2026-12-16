@@ -366,9 +366,14 @@ def test_running_server_deadline_crossing_without_periodic_scheduler(tmp_path):
     """
     db_file = tmp_path / "live_sched_check.db"
     backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    test_admin_user = "e2e_sched_admin"
+    test_admin_pass = "SchedAdminPass1"
     env = os.environ.copy()
     env["DATABASE_URL"] = f"sqlite:///{db_file.as_posix()}"
     env["PYTHONPATH"] = backend_dir
+    env["ADMIN_USERNAME"] = test_admin_user
+    env["ADMIN_PASSWORD"] = test_admin_pass
+    env["SECRET_KEY"] = "e2e-isolated-test-secret-key-min-32-chars"
 
     port = 8765
     proc = subprocess.Popen(
@@ -399,7 +404,11 @@ def test_running_server_deadline_crossing_without_periodic_scheduler(tmp_path):
             with urllib.request.urlopen(r, timeout=5) as resp:
                 return resp.status, json.loads(resp.read().decode("utf-8"))
 
-        _, adm = req("/api/users/admin/login", "POST", {"username": "admin", "password": "admin123"})
+        _, adm = req(
+            "/api/users/login",
+            "POST",
+            {"identifier": test_admin_user, "password": test_admin_pass},
+        )
         adm_tok = adm["access_token"]
         _, reg = req(
             "/api/users/student/register",

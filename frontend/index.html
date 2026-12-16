@@ -22,9 +22,8 @@
           <a href="index.html" class="active">Home</a>
           <a href="#features">Features</a>
           <a href="#faq">FAQs</a>
-          <a href="student-login.html" class="btn secondary small">Student Login</a>
-          <a href="staff-login.html" class="btn tertiary small">Staff Login</a>
-          <a href="admin-login.html" class="btn primary small">Admin Login</a>
+          <a href="student-login.html?tab=register" class="btn secondary small">Student Register</a>
+          <a href="login.html" class="btn primary small">Portal Login</a>
         </nav>
       </div>
     </header>
@@ -38,14 +37,13 @@
             <p class="eyebrow">AI-Powered University Grievance Management</p>
             <h1>Smart, Transparent &amp; Student-Friendly Grievance Management</h1>
             <p>
-              Campus Resolve automates complaint routing using Machine Learning, tracks SLA deadlines,
-              sends real-time notifications, and gives every stakeholder — student, staff, and admin
-              — a live dashboard. Built for real university operations.
+              Campus Resolve routes student complaints with Machine Learning classification,
+              tracks department SLA deadlines, surfaces history-based in-app notifications, and gives
+              every role — Student, Authority, HOD, Principal, and Admin — a dedicated portal.
             </p>
             <div class="hero-actions">
-              <a class="btn primary" href="student-login.html">Student Portal →</a>
-              <a class="btn secondary" href="staff-login.html">Staff Portal</a>
-              <a class="btn ghost" href="admin-login.html">Admin Panel</a>
+              <a class="btn primary" href="login.html">Portal Login →</a>
+              <a class="btn secondary" href="student-login.html?tab=register">Student Registration</a>
             </div>
           </div>
           <div class="hero-visual">
@@ -83,21 +81,21 @@
               <div style="font-size:2.5rem;margin-bottom:12px;">👨‍🎓</div>
               <h3>Student Portal</h3>
               <p>Submit complaints with AI auto-categorization. Track status, SLA countdown, timeline, and rate resolutions.</p>
-              <a href="student-login.html" class="btn primary full" style="margin-top:16px;">Login as Student</a>
+              <a href="login.html" class="btn primary full" style="margin-top:16px;">Sign In as Student</a>
             </div>
 
             <div class="feature-card" style="border-top:4px solid #7c3aed;text-align:center;">
               <div style="font-size:2.5rem;margin-bottom:12px;">👨‍💼</div>
               <h3>Staff Portal</h3>
               <p>View assigned complaints, update status, add internal notes and comments. Department-specific queue.</p>
-              <a href="staff-login.html" class="btn secondary full" style="margin-top:16px;background:rgba(124,58,237,.12);color:#7c3aed;border-color:#7c3aed;">Login as Staff</a>
+              <a href="login.html" class="btn secondary full" style="margin-top:16px;background:rgba(124,58,237,.12);color:#7c3aed;border-color:#7c3aed;">Sign In as Authority / HOD / Principal</a>
             </div>
 
             <div class="feature-card" style="border-top:4px solid #1e3a8a;text-align:center;">
               <div style="font-size:2.5rem;margin-bottom:12px;">🔒</div>
               <h3>Admin Panel</h3>
               <p>Full control — analytics charts, bulk operations, staff management, department config, audit log, CSV export.</p>
-              <a href="admin-login.html" class="btn primary full" style="margin-top:16px;">Login as Admin</a>
+              <a href="login.html" class="btn primary full" style="margin-top:16px;">Sign In as Admin</a>
             </div>
 
           </div>
@@ -112,36 +110,36 @@
         </div>
         <div class="container feature-grid">
           <article class="feature-card">
-            <h3>🤖 AI Category Prediction</h3>
-            <p>TF-IDF + Logistic Regression model predicts category and priority in real-time from complaint text. 100% accuracy on test set.</p>
+            <h3>🤖 AI Category &amp; Priority Prediction</h3>
+            <p>TF-IDF + Logistic Regression models predict 6 complaint categories and 3 priority levels with confidence fallbacks and keyword explainability.</p>
           </article>
           <article class="feature-card">
             <h3>⚡ Auto Assignment</h3>
-            <p>Complaints are automatically routed to the correct department staff. No manual assignment needed.</p>
+            <p>Complaints are mapped to the matching department and auto-assigned to an active department authority on submission.</p>
           </article>
           <article class="feature-card">
             <h3>⏱ SLA Tracking</h3>
-            <p>Each category has a defined resolution deadline. SLA breach triggers automatic escalation.</p>
+            <p>Each department or category defines a resolution deadline. SLA status and overdue counts update in real time from the database.</p>
           </article>
           <article class="feature-card">
-            <h3>📈 Escalation Engine</h3>
-            <p>Unresolved complaints escalate at 24h → 3d → 7d → 15d through four levels up to Principal.</p>
+            <h3>📈 Two-Level Escalation</h3>
+            <p>Overdue complaints escalate on server startup or when triggered to Level 1 (HOD) and Level 2 (Principal).</p>
           </article>
           <article class="feature-card">
             <h3>🔒 Role-Based Access Control</h3>
-            <p>Four roles — Student, Staff, Admin, Super Admin — each with precisely scoped permissions and JWT auth.</p>
+            <p>Five roles — Student, Authority, HOD, Principal, and Admin — protected with JWT authentication and bcrypt password hashing.</p>
           </article>
           <article class="feature-card">
             <h3>📊 Live Analytics</h3>
-            <p>6 Chart.js charts — category distribution, status breakdown, monthly trends, department and staff performance.</p>
+            <p>6 Chart.js charts plus department-wise resolution rates, reopened counts, overdue tracking, and average resolution time.</p>
           </article>
           <article class="feature-card">
             <h3>🔔 In-App Notifications</h3>
-            <p>In-app notification center for complaint submission, assignment, escalation, and resolution updates.</p>
+            <p>History-derived notification feed for complaint submissions, assignments, escalations, comments, and resolutions.</p>
           </article>
           <article class="feature-card">
             <h3>🕵️ Full Audit Trail</h3>
-            <p>Every action — login, status change, assignment, escalation — logged with timestamp and actor.</p>
+            <p>Every complaint lifecycle action — submission, status change, reassignment, escalation, reopen, and merge — is logged with timestamp and actor.</p>
           </article>
         </div>
       </section>
@@ -156,7 +154,7 @@
           <div class="highlights-grid">
             <div class="highlight-card">
               <h4>1️⃣ Student Submits</h4>
-              <p>Student logs in and describes the issue. AI predicts category and priority. Duplicate detection prevents repeat submissions.</p>
+              <p>Student signs in and describes the issue. ML suggests category and priority; authorities can review TF-IDF duplicate matches later.</p>
             </div>
             <div class="highlight-card">
               <h4>2️⃣ Auto-Assigned</h4>
@@ -182,9 +180,8 @@
             <p>Students get real-time tracking. Staff get clear queues. Admins get full control.</p>
           </div>
           <div class="cta-actions">
-            <a class="btn primary" href="student-login.html" style="background:#fff;color:#1e3a8a;">Student Portal</a>
-            <a class="btn ghost" href="staff-login.html">Staff Portal</a>
-            <a class="btn ghost" href="admin-login.html">Admin Dashboard</a>
+            <a class="btn primary" href="login.html" style="background:#fff;color:#1e3a8a;">Portal Login</a>
+            <a class="btn ghost" href="student-login.html?tab=register">Student Registration</a>
           </div>
         </div>
       </section>
@@ -211,23 +208,23 @@
         <div class="faq-grid">
           <div class="faq-item">
             <h4>How do I submit a complaint?</h4>
-            <p>Login with your name, email and admission number. Fill the complaint form — AI will auto-predict the category. Submit and track in real-time.</p>
+            <p>Register or sign in via the unified login page using your email or admission number. Fill the complaint form — ML suggests the category and priority.</p>
           </div>
           <div class="faq-item">
-            <h4>Can I edit my complaint?</h4>
-            <p>Yes — you can edit the title and description as long as the complaint is in Pending or Assigned status.</p>
+            <h4>Can I reopen a resolved complaint?</h4>
+            <p>Yes — if an issue persists after being marked Resolved, you can reopen it from your dashboard with a reason.</p>
           </div>
           <div class="faq-item">
             <h4>Who handles my complaint?</h4>
-            <p>Complaints are auto-routed to the relevant department — IT complaints to IT Team, Hostel complaints to Hostel Management, and so on.</p>
+            <p>Complaints are auto-routed to the matching department — Hostel complaints to Hostel Management, Transport to Transport Management, and so on.</p>
           </div>
           <div class="faq-item">
             <h4>What if my complaint is not resolved?</h4>
-            <p>The escalation engine automatically escalates it to the Department Head, then Admin, then Principal at defined time intervals.</p>
+            <p>Overdue complaints can be escalated past their department deadline to Level 1 (HOD) and Level 2 (Principal) on startup or manual escalation runs.</p>
           </div>
           <div class="faq-item">
             <h4>How does AI prediction work?</h4>
-            <p>Your complaint text is vectorized using TF-IDF and classified by a Logistic Regression model trained on 1300 labeled grievances across 10 categories.</p>
+            <p>Complaint text is vectorized with TF-IDF and classified by trained Logistic Regression models across 6 categories and 3 priority levels.</p>
           </div>
           <div class="faq-item">
             <h4>Is my data secure?</h4>

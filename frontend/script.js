@@ -8,6 +8,7 @@ const COLORS = ["#2563eb","#16a34a","#d97706","#dc2626","#7c3aed","#0891b2","#be
 const COLORS_ALPHA = ["rgba(37,99,235,.7)","rgba(22,163,74,.7)","rgba(217,119,6,.7)","rgba(220,38,38,.7)","rgba(124,58,237,.7)","rgba(8,145,178,.7)","rgba(190,24,93,.7)","rgba(21,128,61,.7)","rgba(194,65,12,.7)","rgba(29,78,216,.7)"];
 
 const API = {
+  login:               `${API_BASE}/api/users/login`,
   studentLogin:        `${API_BASE}/api/users/student/login`,
   studentRegister:     `${API_BASE}/api/users/student/register`,
   studentSetupPassword:`${API_BASE}/api/users/student/setup-password`,
@@ -18,6 +19,7 @@ const API = {
   complaints:          `${API_BASE}/api/complaints/`,
   complaintsJson:      `${API_BASE}/api/complaints/json`,
   stats:               `${API_BASE}/api/complaints/stats`,
+  myStats:             `${API_BASE}/api/complaints/my-stats`,
   analytics:           `${API_BASE}/api/complaints/analytics`,
   clearAll:            `${API_BASE}/api/complaints/clear-all`,
   predict:             `${API_BASE}/api/complaints/predict-category`,
@@ -270,6 +272,12 @@ function fmtDate(d) {
   if (!d) return "—";
   return new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
+function fmtDurationHours(hours) {
+  const h = Number(hours || 0);
+  if (!h) return "0h";
+  if (h >= 24) return `${(h / 24).toFixed(1)}d`;
+  return `${h.toFixed(1)}h`;
+}
 function timeAgo(d) {
   if (!d) return "";
   const diff = Date.now() - new Date(d).getTime();
@@ -494,17 +502,31 @@ async function submitComplaint(e) {
 
 async function loadStudentComplaints() {
   try {
-    const complaints = await apiRequest(API.complaints) || [];
+    const [complaintsRes, myStats] = await Promise.all([
+      apiRequest(API.complaints),
+      apiRequest(API.myStats).catch(() => null),
+    ]);
+    const complaints = complaintsRes || [];
     const tbody = document.querySelector("#studentComplaintsTable tbody");
     if (!tbody) return;
 
-    // Stats
-    const total    = complaints.length;
-    const pending  = complaints.filter(c => ["Pending","Assigned","In Progress","Escalated"].includes(c.status)).length;
-    const resolved = complaints.filter(c => ["Resolved","Closed"].includes(c.status)).length;
-    document.getElementById("totalComplaintsCard").textContent   = total;
-    document.getElementById("pendingComplaintsCard").textContent  = pending;
+    // Real-time DB counts from /api/complaints/my-stats (fallback derived strictly from rows)
+    const total      = myStats ? myStats.total : complaints.length;
+    const pending    = myStats ? myStats.pending : complaints.filter(c => ["Pending", "Assigned"].includes(c.status)).length;
+    const inProgress = myStats ? myStats.in_progress : complaints.filter(c => c.status === "In Progress").length;
+    const resolved   = myStats ? myStats.resolved : complaints.filter(c => c.status === "Resolved").length;
+    const reopened   = myStats ? myStats.reopened : complaints.filter(c => c.is_reopened && !["Resolved", "Closed"].includes(c.status)).length;
+    const resPct     = myStats ? myStats.resolution_percentage : (total ? Math.round((resolved / total) * 1000) / 10 : 0);
+
+    document.getElementById("totalComplaintsCard").textContent = total;
+    document.getElementById("pendingComplaintsCard").textContent = pending;
+    const ipEl = document.getElementById("inProgressComplaintsCard");
+    if (ipEl) ipEl.textContent = inProgress;
     document.getElementById("resolvedComplaintsCard").textContent = resolved;
+    const reopEl = document.getElementById("reopenedComplaintsCard");
+    if (reopEl) reopEl.textContent = reopened;
+    const rateEl = document.getElementById("studentResolutionRateCard");
+    if (rateEl) rateEl.textContent = `${resPct}%`;
 
     if (!complaints.length) {
       tbody.innerHTML = '<tr><td colspan="9" class="empty">No complaints yet. Submit your first grievance above.</td></tr>';
@@ -514,10 +536,11 @@ async function loadStudentComplaints() {
     tbody.innerHTML = complaints.map(c => {
       const safeTitle = escapeHtml(c.title.substring(0, 45)) + (c.title.length > 45 ? "…" : "");
       const anonTag   = c.is_anonymous ? ' <span class="badge neutral" title="Identity hidden from authorities">🔒 Anonymous</span>' : "";
+      const reopTag   = c.is_reopened ? ' <span class="badge danger" title="Reopened by student">🔄 Reopened</span>' : "";
       return `
       <tr class="status-row-${escapeHtml(c.status.replace(' ',''))}">
         <td><code style="font-size:.78rem">${escapeHtml(c.complaint_id)}</code></td>
-        <td>${safeTitle}${anonTag}</td>
+        <td>${safeTitle}${anonTag}${reopTag}</td>
         <td><span class="badge neutral">${escapeHtml(c.category)}</span></td>
         <td>${priorityDot(escapeHtml(c.priority))}</td>
         <td>${statusBadge(escapeHtml(c.status))}</td>
@@ -554,8 +577,9 @@ async function openStudentComplaintModal(complaintId) {
     <div class="detail-row full"><span class="detail-label">Title</span><span class="detail-value">${escapeHtml(c.title)}</span></div>
     <div class="detail-row full"><span class="detail-label">Description</span><span class="detail-value">${escapeHtml(c.description)}</span></div>
     ${remarks ? `<div class="detail-row full"><span class="detail-label">Authority Resolution Remarks</span><span class="detail-value">${escapeHtml(remarks)}</span></div>` : ""}
-    ${c.reopen_reason ? `<div class="detail-row full"><span class="detail-label">Reopen Reason</span><span class="detail-value">${escapeHtml(c.reopen_reason)}</span></div>` : ""}
+    ${c.reopen_reason ? `<div class="detail-row full"><span class="detail-label">Reopen Reason (Count: ${c.reopen_count || 1})</span><span class="detail-value">${escapeHtml(c.reopen_reason)}</span></div>` : ""}
     ${c.resolved_at ? `<div class="detail-row"><span class="detail-label">Resolved</span><span class="detail-value">${fmtDate(c.resolved_at)}</span></div>` : ""}
+    ${c.resolution_time_hours !== null && c.resolution_time_hours !== undefined ? `<div class="detail-row"><span class="detail-label">Resolution Time</span><span class="detail-value">${fmtDurationHours(c.resolution_time_hours)}</span></div>` : ""}
   `;
 
   // SLA
@@ -749,6 +773,10 @@ async function loadAdminComplaints() {
       document.getElementById("pendingComplaintsAdmin").textContent   = stats.pending;
       document.getElementById("inProgressComplaintsAdmin").textContent= stats.in_progress;
       document.getElementById("resolvedComplaintsAdmin").textContent  = stats.resolved;
+      const reopEl = document.getElementById("reopenedComplaintsAdmin");
+      if (reopEl) reopEl.textContent = stats.reopened || 0;
+      const overEl = document.getElementById("overdueComplaintsAdmin");
+      if (overEl) overEl.textContent = stats.overdue || 0;
       document.getElementById("escalatedComplaintsAdmin").textContent = stats.escalated || 0;
       document.getElementById("closedComplaintsAdmin").textContent    = stats.closed || 0;
     }
@@ -850,6 +878,7 @@ async function doBulkUpdate() {
     showToast(`✅ ${result.updated} complaints updated to "${status}"`, "success");
     clearSelection();
     loadAdminComplaints();
+    loadAnalytics();
   } catch (e) { showToast(e.message, "error"); }
 }
 
@@ -876,9 +905,10 @@ async function openAdminComplaintModal(complaintId) {
     <div class="detail-row"><span class="detail-label">Department</span><span class="detail-value">${escapeHtml(c.assigned_department || "—")}</span></div>
     <div class="detail-row"><span class="detail-label">SLA</span><span class="detail-value">${slaTag(c) || "No SLA"}</span></div>
     ${c.escalation_level ? `<div class="detail-row"><span class="detail-label">Escalation</span><span class="detail-value"><span class="badge danger">Level ${c.escalation_level}</span></span></div>` : ""}
-    ${c.reopen_reason ? `<div class="detail-row full"><span class="detail-label">Reopen Reason</span><span class="detail-value">${escapeHtml(c.reopen_reason)}</span></div>` : ""}
+    ${c.reopen_reason ? `<div class="detail-row full"><span class="detail-label">Reopen Reason (Count: ${c.reopen_count || 1})</span><span class="detail-value">${escapeHtml(c.reopen_reason)}</span></div>` : ""}
     ${c.rating ? `<div class="detail-row"><span class="detail-label">Student Rating</span><span class="detail-value">${"★".repeat(c.rating)}${"☆".repeat(5-c.rating)} ${c.rating}/5</span></div>` : ""}
     <div class="detail-row"><span class="detail-label">Submitted</span><span class="detail-value">${fmtDate(c.created_at)}</span></div>
+    ${c.resolution_time_hours !== null && c.resolution_time_hours !== undefined ? `<div class="detail-row"><span class="detail-label">Resolution Time</span><span class="detail-value">${fmtDurationHours(c.resolution_time_hours)}</span></div>` : ""}
   `;
 
   const staffSel = document.getElementById("adminAssignStaff");
@@ -934,6 +964,7 @@ async function submitAdminUpdate() {
     showToast(`✅ Complaint ${id} updated`, "success");
     closeAdminModal();
     loadAdminComplaints();
+    loadAnalytics();
   } catch (e) { showToast(e.message, "error"); }
 }
 
@@ -963,10 +994,13 @@ async function loadAnalytics() {
     // KPI row
     const kpiEl = document.getElementById("analyticsKpis");
     if (kpiEl) {
+      const avgTimeTxt = fmtDurationHours(data.avg_resolution_hours);
       kpiEl.innerHTML = `
-        <div class="kpi-card"><div class="kpi-value">${data.resolution_rate}%</div><div class="kpi-label">Resolution Rate</div></div>
-        <div class="kpi-card"><div class="kpi-value">${data.avg_resolution_days}d</div><div class="kpi-label">Avg Resolution Time</div></div>
+        <div class="kpi-card"><div class="kpi-value">${data.resolution_percentage ?? data.resolution_rate}%</div><div class="kpi-label">Resolution Rate</div></div>
+        <div class="kpi-card"><div class="kpi-value">${avgTimeTxt}</div><div class="kpi-label">Avg Resolution Time</div></div>
         <div class="kpi-card"><div class="kpi-value">${data.avg_rating || "N/A"}</div><div class="kpi-label">Avg Student Rating</div></div>
+        <div class="kpi-card"><div class="kpi-value">${data.overdue ?? 0}</div><div class="kpi-label">Overdue</div></div>
+        <div class="kpi-card"><div class="kpi-value">${data.reopened ?? 0}</div><div class="kpi-label">Reopened</div></div>
         <div class="kpi-card"><div class="kpi-value">${data.sla_breached}</div><div class="kpi-label">SLA Breached</div></div>
         <div class="kpi-card"><div class="kpi-value">${data.escalated}</div><div class="kpi-label">Escalated</div></div>
       `;
@@ -990,7 +1024,17 @@ async function loadAnalytics() {
     renderChart("monthlyChart", "line",
       data.monthly_trend.map(d => d.month),
       data.monthly_trend.map(d => d.count),
-      "Monthly Trend"
+      "Submitted", {
+        datasets2: [{
+          label: "Resolved",
+          data: data.monthly_trend.map(d => d.resolved ?? 0),
+          backgroundColor: "rgba(22,163,74,.12)",
+          borderColor: "#16a34a",
+          borderWidth: 2,
+          fill: false,
+          tension: .4,
+        }]
+      }
     );
     if (data.department_performance?.length) {
       renderChart("deptChart", "bar",
@@ -1000,6 +1044,21 @@ async function loadAnalytics() {
           datasets2: [{ label: "Resolved", data: data.department_performance.map(d => d.resolved), backgroundColor: "rgba(22,163,74,.7)" }]
         }
       );
+      const deptTbody = document.querySelector("#adminDeptPerfTable tbody");
+      if (deptTbody) {
+        deptTbody.innerHTML = data.department_performance.map(d => `
+          <tr>
+            <td><strong>${escapeHtml(d.department)}</strong></td>
+            <td>${d.total}</td>
+            <td>${d.pending ?? 0}</td>
+            <td>${d.in_progress ?? 0}</td>
+            <td>${d.resolved}</td>
+            <td>${d.reopened ?? 0}</td>
+            <td>${d.overdue ?? 0}</td>
+            <td><span class="badge ${d.resolution_rate >= 70 ? "success" : d.resolution_rate >= 40 ? "warning" : "neutral"}">${d.resolution_rate}%</span></td>
+            <td>${fmtDurationHours(d.avg_resolution_hours)}</td>
+          </tr>`).join("");
+      }
     }
     if (data.staff_performance?.length) {
       renderChart("staffPerfChart", "bar",
@@ -1261,6 +1320,7 @@ async function runEscalation() {
     const result = await apiRequest(API.escalation, { method: "POST" });
     showToast(`✅ Escalation complete: ${result.total_escalated} complaints escalated`, "success");
     loadAdminComplaints();
+    loadAnalytics();
   } catch (e) { showToast(e.message, "error"); }
   finally { if (btn) { btn.disabled = false; btn.textContent = "⚡ Run Escalation"; } }
 }
@@ -1272,6 +1332,7 @@ async function clearAll() {
     await apiRequest(API.clearAll, { method: "DELETE" });
     showToast("All complaints deleted", "success");
     loadAdminComplaints();
+    loadAnalytics();
   } catch (e) { showToast(e.message, "error"); }
 }
 
@@ -1347,13 +1408,25 @@ async function initStaffDashboard() {
     const labelEl = document.getElementById("staffPortalLabel");
     if (labelEl) labelEl.textContent = roleTitles[role] || "Authority Portal";
 
+    const scopeSel = document.getElementById("staffFilterScope");
     if (role === "principal") {
       document.getElementById("staffQueueTitle").textContent = "Escalated Complaints Queue";
-      document.getElementById("staffQueueSub").textContent = "Monitor escalated complaints, timelines, and resolution progress across campus.";
-      document.getElementById("staffTotalLabel").textContent = "Total Escalated";
+      document.getElementById("staffQueueSub").textContent = "Monitor escalated complaints while viewing university-wide statistics.";
+      document.getElementById("staffTotalLabel").textContent = "University Total";
+      if (scopeSel) scopeSel.classList.add("hidden");
     } else if (role === "hod") {
       document.getElementById("staffQueueTitle").textContent = "Department Grievance Queue (HOD)";
-      document.getElementById("staffQueueSub").textContent = "Monitor department complaints, assign authorities, and manage escalations.";
+      document.getElementById("staffQueueSub").textContent = "Monitor department statistics, assign authorities, and manage escalations.";
+      document.getElementById("staffTotalLabel").textContent = "Department Total";
+      if (scopeSel) scopeSel.classList.add("hidden");
+    } else {
+      document.getElementById("staffQueueTitle").textContent = "Assigned & Department Complaints";
+      document.getElementById("staffQueueSub").textContent = "Track complaints assigned to you, update status, and resolve with remarks.";
+      document.getElementById("staffTotalLabel").textContent = "Assigned to Me";
+      if (scopeSel) {
+        scopeSel.classList.remove("hidden");
+        scopeSel.value = "assigned";
+      }
     }
 
     const escBtn = document.getElementById("authorityRunEscalation");
@@ -1383,11 +1456,35 @@ async function loadStaffDashboard() {
     const data = await apiRequest(API.staffDashboard);
     if (!data) return;
     const s = data.stats;
-    document.getElementById("staffTotal").textContent      = s.total;
-    document.getElementById("staffPending").textContent    = s.pending;
-    document.getElementById("staffInProgress").textContent = s.in_progress;
-    document.getElementById("staffResolved").textContent   = s.resolved;
-    document.getElementById("staffEscalated").textContent  = s.escalated;
+    document.getElementById("staffTotal").textContent      = s.total ?? 0;
+    document.getElementById("staffPending").textContent    = s.pending ?? 0;
+    document.getElementById("staffInProgress").textContent = s.in_progress ?? 0;
+    document.getElementById("staffResolved").textContent   = s.resolved ?? 0;
+    document.getElementById("staffEscalated").textContent  = s.escalated ?? 0;
+    const reopEl = document.getElementById("staffReopened");
+    if (reopEl) reopEl.textContent = s.reopened ?? 0;
+    const overEl = document.getElementById("staffOverdue");
+    if (overEl) overEl.textContent = s.overdue ?? 0;
+    const rateEl = document.getElementById("staffResolutionRate");
+    if (rateEl) rateEl.textContent = `${s.resolution_percentage ?? s.resolution_rate ?? 0}%`;
+    const avgEl = document.getElementById("staffAvgResolution");
+    if (avgEl) avgEl.textContent = fmtDurationHours(s.avg_resolution_hours);
+
+    const sumTitle = document.getElementById("authoritySummaryTitle");
+    const sumSub   = document.getElementById("authoritySummarySub");
+    if (sumTitle && sumSub) {
+      if (data.scope === "university") {
+        sumTitle.textContent = "University-Wide Statistics & Trends";
+        sumSub.textContent   = `Campus-wide real-time metrics across all departments (${data.escalated_queue_count ?? 0} in your escalated queue).`;
+      } else if (data.scope === "department") {
+        sumTitle.textContent = `Department Statistics — ${data.department}`;
+        sumSub.textContent   = "Real-time department-level metrics, resolution rate, and monthly trends.";
+      } else {
+        const qTotal = data.department_queue_stats ? data.department_queue_stats.total : s.total;
+        sumTitle.textContent = "My Assigned Workload Summary";
+        sumSub.textContent   = `Metrics for complaints assigned to you (Department queue total: ${qTotal}).`;
+      }
+    }
 
     const bd = document.getElementById("authorityBreakdown");
     if (bd) {
@@ -1402,6 +1499,49 @@ async function loadStaffDashboard() {
         renderDict("By Status", data.by_status) +
         renderDict("By Priority", data.by_priority) +
         renderDict("By Category", data.by_category);
+    }
+
+    const deptSec  = document.getElementById("authorityDeptSection");
+    const deptBody = document.getElementById("authorityDeptTableBody");
+    const deptTitle= document.getElementById("authorityDeptTitle");
+    if (deptSec && deptBody) {
+      const depts = data.department_performance || [];
+      if ((data.scope === "university" || data.scope === "department") && depts.length) {
+        deptSec.classList.remove("hidden");
+        if (deptTitle) {
+          deptTitle.textContent = data.scope === "university"
+            ? "Department-Wise University Statistics & Resolution Rates"
+            : "Department Performance & Resolution Rate";
+        }
+        deptBody.innerHTML = depts.map(d => `
+          <tr>
+            <td><strong>${escapeHtml(d.department)}</strong></td>
+            <td>${d.total}</td>
+            <td>${d.pending ?? 0}</td>
+            <td>${d.in_progress ?? 0}</td>
+            <td>${d.resolved}</td>
+            <td>${d.reopened ?? 0}</td>
+            <td>${d.overdue ?? 0}</td>
+            <td><span class="badge ${d.resolution_rate >= 70 ? "success" : d.resolution_rate >= 40 ? "warning" : "neutral"}">${d.resolution_rate}%</span></td>
+            <td>${fmtDurationHours(d.avg_resolution_hours)}</td>
+          </tr>`).join("");
+      } else {
+        deptSec.classList.add("hidden");
+      }
+    }
+
+    const monthlyBody = document.getElementById("authorityMonthlyBody");
+    if (monthlyBody) {
+      const months = data.monthly_trend || [];
+      monthlyBody.innerHTML = months.length
+        ? months.map(m => `
+            <tr>
+              <td><strong>${escapeHtml(m.month)}</strong></td>
+              <td>${m.count}</td>
+              <td>${m.resolved ?? 0}</td>
+              <td>${m.reopened ?? 0}</td>
+            </tr>`).join("")
+        : '<tr><td colspan="4" class="empty">No monthly trend data yet.</td></tr>';
     }
   } catch {}
 }
@@ -1420,9 +1560,14 @@ async function loadStaffComplaints() {
 function filterStaffComplaints() {
   const tbody = document.querySelector("#staffComplaintsTable tbody");
   if (!tbody) return;
-  const st = document.getElementById("staffFilterStatus")?.value || "";
+  const me      = getUser() || {};
+  const scope   = document.getElementById("staffFilterScope")?.value || "all";
+  const st      = document.getElementById("staffFilterStatus")?.value || "";
   const escOnly = !!document.getElementById("staffFilterEscalated")?.checked;
   let rows = authorityComplaintsCache;
+  if (authorityCurrentRole === "authority" && scope === "assigned" && me.id) {
+    rows = rows.filter(c => c.assigned_authority_id === me.id || c.assigned_staff_id === me.id);
+  }
   if (st) rows = rows.filter(c => c.status === st);
   if (escOnly) rows = rows.filter(c => c.is_escalated || c.status === "Escalated");
 
@@ -1477,8 +1622,9 @@ async function openStaffComplaintModal(complaintId) {
     <div class="drow"><span class="dlabel">SLA</span><span class="dval">${slaTag(c) || "No SLA"}</span></div>
     <div class="drow full"><span class="dlabel">Title</span><span class="dval">${escapeHtml(c.title)}</span></div>
     <div class="drow full"><span class="dlabel">Description</span><span class="dval">${escapeHtml(c.description)}</span></div>
-    ${c.reopen_reason ? `<div class="drow full"><span class="dlabel">Student Reopen Reason</span><span class="dval">${escapeHtml(c.reopen_reason)}</span></div>` : ""}
+    ${c.reopen_reason ? `<div class="drow full"><span class="dlabel">Student Reopen Reason (Count: ${c.reopen_count || 1})</span><span class="dval">${escapeHtml(c.reopen_reason)}</span></div>` : ""}
     <div class="drow"><span class="dlabel">Submitted</span><span class="dval">${fmtDate(c.created_at)}</span></div>
+    ${c.resolution_time_hours !== null && c.resolution_time_hours !== undefined ? `<div class="drow"><span class="dlabel">Resolution Time</span><span class="dval">${fmtDurationHours(c.resolution_time_hours)}</span></div>` : ""}
   `;
 
   // HOD department assignment dropdown
@@ -1595,6 +1741,94 @@ if (page.includes("student-dashboard")) {
 // Login page helpers
 document.addEventListener("DOMContentLoaded", () => {
 
+  const ROLE_REDIRECTS = {
+    student: "student-dashboard.html",
+    authority: "staff-dashboard.html",
+    hod: "staff-dashboard.html",
+    principal: "staff-dashboard.html",
+    admin: "admin-dashboard.html",
+  };
+
+  async function finalizeUserSession(accessToken, redirectOverride = null) {
+    const meRes = await fetch(API.me, { headers: { Authorization: "Bearer " + accessToken } });
+    if (!meRes.ok) throw new Error("Failed to verify account profile");
+    const me = await meRes.json();
+    const role = me.role || me.type;
+    const targetUrl = redirectOverride || ROLE_REDIRECTS[role];
+    if (!targetUrl) throw new Error("Unsupported account role");
+    setSession(accessToken, { ...me, type: role, role });
+    window.location.href = targetUrl;
+  }
+
+  async function performUnifiedLogin({
+    identifier,
+    password,
+    errorEl,
+    buttonEl,
+    defaultBtnText = "Sign In",
+    onSetupRequired = null,
+  }) {
+    if (errorEl) errorEl.style.display = "none";
+    const ident = (identifier || "").trim();
+    if (!ident || !password) {
+      if (errorEl) {
+        errorEl.textContent = "❌ Please enter your email or admission number and password.";
+        errorEl.style.display = "block";
+      }
+      return;
+    }
+    if (buttonEl) {
+      buttonEl.disabled = true;
+      buttonEl.textContent = "Logging in…";
+    }
+    try {
+      const res = await fetch(API.login, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: ident, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = parseApiError(data, "Invalid email/admission number or password");
+        if (res.status === 403 && msg.toLowerCase().includes("setup") && typeof onSetupRequired === "function") {
+          onSetupRequired();
+        }
+        throw new Error(msg);
+      }
+      await finalizeUserSession(data.access_token, data.redirect_url);
+    } catch (err) {
+      const msg = err.message.includes("fetch")
+        ? "❌ Cannot connect to server. Is it running on port 8000?"
+        : "❌ " + err.message;
+      if (errorEl) {
+        errorEl.textContent = msg;
+        errorEl.style.display = "block";
+      } else {
+        alert(msg);
+      }
+    } finally {
+      if (buttonEl) {
+        buttonEl.disabled = false;
+        buttonEl.textContent = defaultBtnText;
+      }
+    }
+  }
+
+  /* ---------- UNIFIED LOGIN PAGE (login.html) ---------- */
+  const uForm = document.getElementById("unifiedLoginForm");
+  if (uForm) {
+    uForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await performUnifiedLogin({
+        identifier: document.getElementById("unifiedIdentifier")?.value,
+        password: document.getElementById("unifiedPassword")?.value || "",
+        errorEl: document.getElementById("unifiedLoginError"),
+        buttonEl: document.getElementById("unifiedLoginBtn"),
+        defaultBtnText: "Sign In",
+      });
+    });
+  }
+
   /* ---------- STUDENT AUTH (LOGIN / REGISTER / SETUP TOKEN) ---------- */
   const studentTabs = document.querySelectorAll(".auth-tab[data-tab]");
   const studentPanels = document.querySelectorAll(".auth-panel[data-panel]");
@@ -1626,6 +1860,13 @@ document.addEventListener("DOMContentLoaded", () => {
     tab.addEventListener("click", () => switchStudentTab(tab.dataset.tab));
   });
 
+  if (studentTabs.length) {
+    const initialTab = new URLSearchParams(window.location.search).get("tab");
+    if (["login", "register", "setup"].includes(initialTab)) {
+      switchStudentTab(initialTab);
+    }
+  }
+
   function showStudentAuthError(msg) {
     if (sOkEl) sOkEl.style.display = "none";
     if (sErrEl) { sErrEl.textContent = msg; sErrEl.style.display = "block"; }
@@ -1638,56 +1879,18 @@ document.addEventListener("DOMContentLoaded", () => {
     return null;
   }
 
-  async function finalizeStudentSession(accessToken) {
-    const meRes = await fetch(API.me, { headers: { Authorization: "Bearer " + accessToken } });
-    if (!meRes.ok) throw new Error("Failed to verify student profile");
-    const me = await meRes.json();
-    if ((me.role || me.type) !== "student") throw new Error("Invalid account role for Student Portal");
-    setSession(accessToken, {
-      id: me.id,
-      type: "student",
-      role: "student",
-      name: me.name,
-      email: me.email,
-      admission_number: me.admission_number,
-    });
-    window.location.href = "student-dashboard.html";
-  }
-
   const sForm = document.getElementById("studentLoginForm");
   if (sForm) {
     sForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const identifier = (document.getElementById("studentIdentifier")?.value || "").trim();
-      const password   = document.getElementById("studentLoginPassword")?.value || "";
-      const btn        = document.getElementById("studentLoginBtn");
-      if (sErrEl) sErrEl.style.display = "none";
-      if (!identifier || !password) {
-        showStudentAuthError("❌ Please enter your email/admission number and password.");
-        return;
-      }
-      if (btn) { btn.disabled = true; btn.textContent = "Logging in…"; }
-      try {
-        const res = await fetch(API.studentLogin, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ identifier, password }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const msg = parseApiError(data, "Login failed");
-          if (res.status === 403 && msg.toLowerCase().includes("setup")) {
-            switchStudentTab("setup");
-          }
-          throw new Error(msg);
-        }
-        await finalizeStudentSession(data.access_token);
-      } catch (err) {
-        const msg = err.message.includes("fetch") ? "❌ Cannot connect to server. Is it running on port 8000?" : "❌ " + err.message;
-        showStudentAuthError(msg);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "Login to Student Portal"; }
-      }
+      await performUnifiedLogin({
+        identifier: document.getElementById("studentIdentifier")?.value,
+        password: document.getElementById("studentLoginPassword")?.value || "",
+        errorEl: sErrEl,
+        buttonEl: document.getElementById("studentLoginBtn"),
+        defaultBtnText: "Login to Student Portal",
+        onSetupRequired: () => switchStudentTab("setup"),
+      });
     });
   }
 
@@ -1720,7 +1923,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(parseApiError(data, "Registration failed"));
-        await finalizeStudentSession(data.access_token);
+        await finalizeUserSession(data.access_token, data.redirect_url);
       } catch (err) {
         const msg = err.message.includes("fetch") ? "❌ Cannot connect to server. Is it running on port 8000?" : "❌ " + err.message;
         showStudentAuthError(msg);
@@ -1759,7 +1962,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (tokenEl) tokenEl.value = "";
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(parseApiError(data, "Invalid or expired setup token"));
-        await finalizeStudentSession(data.access_token);
+        await finalizeUserSession(data.access_token, data.redirect_url);
       } catch (err) {
         const msg = err.message.includes("fetch") ? "❌ Cannot connect to server. Is it running on port 8000?" : "❌ " + err.message;
         showStudentAuthError(msg);
@@ -1769,86 +1972,33 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  /* ---------- ADMIN LOGIN ---------- */
+  /* ---------- ADMIN FALLBACK LOGIN (uses unified flow) ---------- */
   const aForm = document.getElementById("adminLoginForm");
   if (aForm) {
     aForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const username = (document.getElementById("adminUsername")?.value || "").trim();
-      const password =  document.getElementById("adminPassword")?.value || "";
-      const errEl    = document.getElementById("adminLoginError");
-      const btn      = document.getElementById("adminLoginBtn");
-      if (errEl) errEl.style.display = "none";
-      if (!username || !password) {
-        if (errEl) { errEl.textContent = "❌ Enter username and password."; errEl.style.display = "block"; }
-        return;
-      }
-      if (btn) { btn.disabled = true; btn.textContent = "Logging in…"; }
-      try {
-        const res = await fetch(API.adminLogin, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password }),
-        });
-        if (!res.ok) throw new Error("Invalid username or password");
-        const data = await res.json();
-        const meRes = await fetch(API.me, { headers: { Authorization: "Bearer " + data.access_token } });
-        if (!meRes.ok) throw new Error("Failed to verify admin account");
-        const me = await meRes.json();
-        if ((me.role || me.type) !== "admin") throw new Error("Admin account required");
-        setSession(data.access_token, { id: me.id, type: "admin", role: "admin", name: me.name || username });
-        window.location.href = "admin-dashboard.html";
-      } catch (err) {
-        const msg = err.message.includes("fetch") ? "❌ Cannot connect to server. Is it running on port 8000?" : "❌ " + err.message;
-        if (errEl) { errEl.textContent = msg; errEl.style.display = "block"; }
-        else alert(msg);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "Login to Admin Panel"; }
-      }
+      await performUnifiedLogin({
+        identifier: document.getElementById("adminUsername")?.value,
+        password: document.getElementById("adminPassword")?.value || "",
+        errorEl: document.getElementById("adminLoginError"),
+        buttonEl: document.getElementById("adminLoginBtn"),
+        defaultBtnText: "Login to Admin Panel",
+      });
     });
   }
 
-  /* ---------- AUTHORITY / HOD / PRINCIPAL LOGIN ---------- */
+  /* ---------- AUTHORITY / HOD / PRINCIPAL FALLBACK LOGIN (uses unified flow) ---------- */
   const sfForm = document.getElementById("staffLoginForm");
   if (sfForm) {
     sfForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const email    = (document.getElementById("staffEmail")?.value    || "").trim();
-      const password =  document.getElementById("staffPassword")?.value || "";
-      const errEl    = document.getElementById("staffLoginError");
-      const btn      = document.getElementById("staffLoginBtn");
-      if (errEl) errEl.style.display = "none";
-      if (!email || !password) {
-        if (errEl) { errEl.textContent = "❌ Enter email and password."; errEl.style.display = "block"; }
-        return;
-      }
-      if (btn) { btn.disabled = true; btn.textContent = "Logging in…"; }
-      try {
-        const res = await fetch(API.staffLogin, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(parseApiError(data, "Invalid email or password"));
-        const meRes = await fetch(API.me, {
-          headers: { Authorization: "Bearer " + data.access_token },
-        });
-        if (!meRes.ok) throw new Error("Failed to verify authority profile");
-        const me = await meRes.json();
-        const role = me.role || me.type;
-        if (!["authority", "hod", "principal"].includes(role)) {
-          throw new Error("Account is not authorized for the Authority Portal");
-        }
-        setSession(data.access_token, { ...me, type: role, role });
-        window.location.href = "staff-dashboard.html";
-      } catch (err) {
-        const msg = err.message.includes("fetch") ? "❌ Cannot connect to server. Is it running on port 8000?" : "❌ " + err.message;
-        if (errEl) { errEl.textContent = msg; errEl.style.display = "block"; }
-        else alert(msg);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "Login to Authority Portal"; }
-      }
+      await performUnifiedLogin({
+        identifier: document.getElementById("staffEmail")?.value,
+        password: document.getElementById("staffPassword")?.value || "",
+        errorEl: document.getElementById("staffLoginError"),
+        buttonEl: document.getElementById("staffLoginBtn"),
+        defaultBtnText: "Login to Authority Portal",
+      });
     });
   }
 
@@ -1888,29 +2038,4 @@ function initDarkMode() {
       toggleEl.textContent = isDark ? "☀️" : "🌙";
     });
   }
-}
-
-// Guest Login
-
-// Print complaint (admin)
-function printComplaint(complaintId) {
-  const modal = document.getElementById("adminComplaintModal") || document.getElementById("staffUpdateModal");
-  if (!modal) return;
-  const content = modal.querySelector(".modal-body")?.innerHTML || "";
-  const win = window.open("", "_blank");
-  win.document.write(`<!DOCTYPE html><html><head><title>Complaint ${complaintId}</title>
-    <style>body{font-family:Arial,sans-serif;padding:20px;font-size:13px}
-    .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
-    .detail-label{font-weight:700;font-size:11px;text-transform:uppercase;color:#666}
-    .timeline-item{border-left:3px solid #2563eb;padding:6px 12px;margin:6px 0;font-size:12px}
-    .badge{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
-    .hidden,.modal-actions,.comment-form,.update-form,.rating-section{display:none!important}
-    h4{margin:12px 0 6px}
-    </style></head><body>
-    <h2>Campus Resolve — Complaint ${complaintId}</h2>
-    <p style="color:#666;font-size:11px">Printed on ${new Date().toLocaleString()}</p>
-    ${content}
-    </body></html>`);
-  win.document.close();
-  win.print();
 }

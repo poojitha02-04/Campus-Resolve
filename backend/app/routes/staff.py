@@ -1,4 +1,3 @@
-from collections import Counter
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -23,36 +22,78 @@ def staff_dashboard(
     current_staff: User = Depends(get_current_authority),
     db: Session = Depends(get_db),
 ):
-    complaints = crud.get_complaints_for_authority(db, current_staff)
-    total = len(complaints)
-    pending = sum(1 for c in complaints if c.status in ("Pending", "Assigned"))
-    in_prog = sum(1 for c in complaints if c.status == "In Progress")
-    resolved = sum(1 for c in complaints if c.status in ("Resolved", "Closed"))
-    escalated = sum(1 for c in complaints if c.status == "Escalated" or c.is_escalated)
+    if current_staff.role == "principal":
+        analytics = crud.get_analytics(db)
+        queue = crud.get_complaints_for_authority(db, current_staff)
+        scope = "university"
+        dept_label = "All Departments (University-Wide)"
+        extra = {"escalated_queue_count": len(queue)}
+    elif current_staff.role == "hod":
+        if current_staff.department_id is not None:
+            analytics = crud.get_analytics(db, department_id=current_staff.department_id)
+        else:
+            analytics = crud.get_analytics(db, assigned_authority_id=current_staff.id)
+        scope = "department"
+        dept_label = current_staff.department_rel.name if current_staff.department_rel else "Department"
+        extra = {}
+    else:
+        # Authority: primary statistics reflect complaints assigned directly to them
+        analytics = crud.get_analytics(db, assigned_authority_id=current_staff.id)
+        queue = crud.get_complaints_for_authority(db, current_staff)
+        queue_metrics = crud.compute_complaint_metrics(queue)
+        scope = "assigned"
+        dept_label = current_staff.department_rel.name if current_staff.department_rel else "Assigned Queue"
+        extra = {
+            "department_queue_stats": {
+                "total": queue_metrics["total"],
+                "pending": queue_metrics["pending"],
+                "in_progress": queue_metrics["in_progress"],
+                "resolved": queue_metrics["resolved"],
+                "reopened": queue_metrics["reopened"],
+                "overdue": queue_metrics["overdue"],
+            }
+        }
+
     return {
         "staff_name": current_staff.name,
         "role": current_staff.role,
-        "department": current_staff.department_rel.name if current_staff.department_rel else "All Departments",
+        "scope": scope,
+        "department": dept_label,
         "department_id": current_staff.department_id,
         "stats": {
-            "total": total,
-            "pending": pending,
-            "in_progress": in_prog,
-            "resolved": resolved,
-            "escalated": escalated,
+            "total": analytics["total"],
+            "pending": analytics["pending"],
+            "in_progress": analytics["in_progress"],
+            "resolved": analytics["resolved"],
+            "reopened": analytics["reopened"],
+            "total_reopened": analytics["total_reopened"],
+            "escalated": analytics["escalated"],
+            "closed": analytics["closed"],
+            "overdue": analytics["overdue"],
+            "resolution_percentage": analytics["resolution_percentage"],
+            "resolution_rate": analytics["resolution_rate"],
+            "avg_resolution_hours": analytics["avg_resolution_hours"],
+            "avg_resolution_days": analytics["avg_resolution_days"],
         },
-        "by_status": dict(Counter(c.status for c in complaints)),
-        "by_priority": dict(Counter(c.priority for c in complaints)),
-        "by_category": dict(Counter(c.category for c in complaints)),
+        "by_status": {row["status"]: row["count"] for row in analytics["by_status"]},
+        "by_priority": {row["priority"]: row["count"] for row in analytics["by_priority"]},
+        "by_category": {row["category"]: row["count"] for row in analytics["by_category"]},
+        "monthly_trend": analytics["monthly_trend"],
+        "department_performance": analytics["department_performance"],
+        "staff_performance": analytics["staff_performance"],
+        **extra,
     }
 
 
 @router.get("/dashboard/complaints", response_model=List[ComplaintResponse])
 def staff_assigned_complaints(
+    assigned_only: bool = False,
     current_staff: User = Depends(get_current_authority),
     db: Session = Depends(get_db),
 ):
     complaints = crud.get_complaints_for_authority(db, current_staff)
+    if assigned_only:
+        complaints = [c for c in complaints if c.assigned_authority_id == current_staff.id]
     dup_counts = count_duplicate_suggestions_batch(db, complaints, current_staff, crud.can_access_complaint)
     result = []
     for c in complaints:

@@ -16,9 +16,15 @@ backend/.env
 
 # Databases (dev-generated; sample_data.csv is kept for reference)
 *.db
+*.db-shm
+*.db-wal
+*.sqlite
 *.sqlite3
 
-# Uploaded files
+# Local database backups
+backend/backups/
+
+# Local uploads
 backend/uploads/*
 !backend/uploads/.gitkeep
 
@@ -30,23 +36,8 @@ backend/uploads/*
 # Logs
 *.log
 
-# SQLite database files and temporary journals
-*.db
-*.db-shm
-*.db-wal
-*.sqlite
-*.sqlite3
-
 # Python test and cache files
 .pytest_cache/
-*.pyc
-*.pyo
 
-# Local uploads
-backend/uploads/*
-!backend/uploads/.gitkeep
-
-# Accidental empty file
-backend/=
-
+# Local dataset
 database/sample_data.csv

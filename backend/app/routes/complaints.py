@@ -62,6 +62,15 @@ def get_stats(db: Session = Depends(get_db)):
     return crud.get_complaint_statistics(db)
 
 
+@router.get("/my-stats", response_model=ComplaintStats)
+def get_my_stats(
+    current_student: User = Depends(get_current_student),
+    db: Session = Depends(get_db),
+):
+    """Real-time statistics scoped to the logged-in student's own complaints."""
+    return crud.get_complaint_statistics(db, student_id=current_student.id)
+
+
 @router.get("/analytics")
 def get_analytics(
     current_admin: User = Depends(get_current_admin),

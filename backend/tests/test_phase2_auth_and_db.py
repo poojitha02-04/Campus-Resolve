@@ -125,13 +125,131 @@ def test_client(tmp_path):
     engine.dispose()
 
 
+import migrate_legacy_db
+
+
 def test_source_and_backup_databases_untouched():
+    if not (os.path.exists(LEGACY_DB) and os.path.exists(BACKUP_DB)):
+        pytest.skip("Local legacy/backup DB files are gitignored and not present in this checkout.")
     assert sha256_file(LEGACY_DB) == EXPECTED_LEGACY_SHA256
     assert sha256_file(BACKUP_DB) == EXPECTED_LEGACY_SHA256
 
 
-def test_migrated_database_schema_counts_and_fks():
-    conn = sqlite3.connect(f"file:{MIGRATED_DB}?mode=ro", uri=True)
+def test_migrated_database_schema_counts_and_fks(tmp_path, monkeypatch):
+    legacy_db = tmp_path / "legacy_source.db"
+    target_db = tmp_path / "migrated_target.db"
+    report_md = tmp_path / "migration_report.md"
+
+    # Build an isolated legacy SQLite database matching the legacy 9-table schema
+    src = sqlite3.connect(str(legacy_db))
+    src.executescript(
+        """
+        CREATE TABLE departments (
+            id INTEGER PRIMARY KEY, name TEXT, code TEXT, handles_category TEXT,
+            head_name TEXT, head_email TEXT, is_active INTEGER, created_at TEXT
+        );
+        CREATE TABLE admins (
+            id INTEGER PRIMARY KEY, name TEXT, email TEXT, username TEXT,
+            hashed_password TEXT, is_active INTEGER, created_at TEXT
+        );
+        CREATE TABLE staff (
+            id INTEGER PRIMARY KEY, name TEXT, email TEXT, hashed_password TEXT,
+            role TEXT, department_id INTEGER, department TEXT, designation TEXT,
+            phone TEXT, is_active INTEGER, created_at TEXT
+        );
+        CREATE TABLE students (
+            id INTEGER PRIMARY KEY, name TEXT, email TEXT, admission_number TEXT,
+            phone TEXT, semester INTEGER, is_active INTEGER, created_at TEXT
+        );
+        CREATE TABLE complaints (
+            id INTEGER PRIMARY KEY, complaint_id TEXT, admission_number TEXT,
+            title TEXT, description TEXT, category TEXT, subcategory TEXT,
+            priority TEXT, status TEXT, assigned_department TEXT,
+            assigned_staff_id INTEGER, admin_remarks TEXT, internal_notes TEXT,
+            file_path TEXT, rating INTEGER, rating_feedback TEXT,
+            sla_deadline TEXT, sla_breached INTEGER, escalation_level INTEGER,
+            escalated_at TEXT, created_at TEXT, updated_at TEXT, resolved_at TEXT
+        );
+        CREATE TABLE complaint_timeline (
+            id INTEGER PRIMARY KEY, complaint_db_id INTEGER, event TEXT,
+            description TEXT, performed_by TEXT, performed_by_role TEXT, created_at TEXT
+        );
+        CREATE TABLE complaint_comments (id INTEGER PRIMARY KEY);
+        CREATE TABLE notifications (id INTEGER PRIMARY KEY);
+        CREATE TABLE audit_logs (id INTEGER PRIMARY KEY);
+        """
+    )
+    now_iso = "2026-12-01T10:00:00"
+    src.execute(
+        "INSERT INTO departments VALUES (1, 'Hostel Management', 'HSTL', 'Hostel', 'HOD', 'hod@uni.edu', 1, ?)",
+        (now_iso,),
+    )
+    src.execute(
+        "INSERT INTO departments VALUES (2, 'Transport Management', 'TRANS', 'Transport', 'TO', 'to@uni.edu', 1, ?)",
+        (now_iso,),
+    )
+    src.execute(
+        "INSERT INTO admins VALUES (1, 'Legacy Admin', 'admin@uni.edu', 'admin', ?, 1, ?)",
+        (get_password_hash("AdminPass1"), now_iso),
+    )
+    src.execute(
+        "INSERT INTO staff VALUES (1, 'Warden One', 'w1@uni.edu', ?, 'staff', 1, 'Hostel Management', 'Warden', '999', 1, ?)",
+        (get_password_hash("AuthPass1"), now_iso),
+    )
+    src.execute(
+        "INSERT INTO staff VALUES (2, 'Hostel HOD', 'hod@uni.edu', ?, 'department_head', 1, 'Hostel Management', 'HOD', '998', 1, ?)",
+        (get_password_hash("HodPass12"), now_iso),
+    )
+    src.execute(
+        "INSERT INTO students VALUES (1, 'Student One', 's1@uni.edu', '2024S1', '111', 3, 1, ?)",
+        (now_iso,),
+    )
+    src.execute(
+        "INSERT INTO students VALUES (2, 'Student Two', 's2@uni.edu', '2024S2', '222', 5, 1, ?)",
+        (now_iso,),
+    )
+    src.execute(
+        """
+        INSERT INTO complaints VALUES
+        (1, 'GE-2026-001', '2024S1', 'Hostel leak', 'Water leak in room 101', 'Hostel', NULL, 'High', 'Assigned', 'Hostel Management', 1, NULL, NULL, NULL, NULL, NULL, ?, 0, 0, NULL, ?, NULL, NULL),
+        (2, 'GE-2026-002', '2024S2', 'Bus delay', 'Morning bus delayed', 'Transport', NULL, 'Medium', 'Resolved', 'Transport Management', NULL, 'Fixed schedule', NULL, NULL, 5, 'Good', ?, 0, 0, NULL, ?, NULL, ?)
+        """,
+        (now_iso, now_iso, now_iso, now_iso, now_iso),
+    )
+    src.execute(
+        "INSERT INTO complaint_timeline VALUES (1, 1, 'Submitted', 'Submitted by Student One', 'Student One', 'student', ?)",
+        (now_iso,),
+    )
+    src.execute(
+        "INSERT INTO complaint_timeline VALUES (2, 2, 'Resolved', 'Fixed schedule', 'Legacy Admin', 'admin', ?)",
+        (now_iso,),
+    )
+    src.commit()
+    src.close()
+
+    iso_engine = create_engine(f"sqlite:///{target_db}", connect_args={"check_same_thread": False})
+
+    @event.listens_for(iso_engine, "connect")
+    def set_iso_pragma(dbapi_conn, _):
+        c = dbapi_conn.cursor()
+        c.execute("PRAGMA foreign_keys=ON")
+        c.close()
+
+    IsoSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=iso_engine)
+
+    monkeypatch.setattr(migrate_legacy_db, "LEGACY_DB_PATH", str(legacy_db))
+    monkeypatch.setattr(migrate_legacy_db, "BACKUP_DB_PATH", str(tmp_path / "no_backup.db"))
+    monkeypatch.setattr(migrate_legacy_db, "TARGET_DB_PATH", str(target_db))
+    monkeypatch.setattr(migrate_legacy_db, "REPORT_PATH", str(report_md))
+    monkeypatch.setattr(migrate_legacy_db, "engine", iso_engine)
+    monkeypatch.setattr(migrate_legacy_db, "SessionLocal", IsoSessionLocal)
+
+    report = migrate_legacy_db.run_migration()
+    iso_engine.dispose()
+
+    assert report["fk_violations"] == 0
+
+    conn = sqlite3.connect(f"file:{target_db}?mode=ro", uri=True)
     cur = conn.cursor()
     cur.execute("PRAGMA foreign_keys = ON;")
     assert cur.execute("PRAGMA foreign_key_check;").fetchall() == []
@@ -142,15 +260,16 @@ def test_migrated_database_schema_counts_and_fks():
     }
     assert tables == {"departments", "users", "complaints", "complaint_status_history"}
 
-    assert cur.execute("SELECT COUNT(*) FROM departments").fetchone()[0] == 10
-    assert cur.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 25
-    assert cur.execute("SELECT COUNT(*) FROM users WHERE role='student'").fetchone()[0] == 14
-    assert cur.execute("SELECT COUNT(*) FROM users WHERE role='student' AND hashed_password IS NULL AND password_setup_required=1").fetchone()[0] == 14
-    assert cur.execute("SELECT COUNT(*) FROM complaints").fetchone()[0] == 31
-    assert cur.execute("SELECT COUNT(*) FROM complaint_status_history").fetchone()[0] == 92
+    assert cur.execute("SELECT COUNT(*) FROM departments").fetchone()[0] == 2
+    assert cur.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 5
+    assert cur.execute("SELECT COUNT(*) FROM users WHERE role='student'").fetchone()[0] == 2
+    assert cur.execute("SELECT COUNT(*) FROM users WHERE role='student' AND hashed_password IS NULL AND password_setup_required=1").fetchone()[0] == 2
+    assert cur.execute("SELECT COUNT(*) FROM users WHERE role='hod'").fetchone()[0] == 1
+    assert cur.execute("SELECT COUNT(*) FROM complaints").fetchone()[0] == 2
+    assert cur.execute("SELECT COUNT(*) FROM complaint_status_history").fetchone()[0] == 2
 
     statuses = dict(cur.execute("SELECT status, COUNT(*) FROM complaints GROUP BY status").fetchall())
-    assert statuses == {"Assigned": 8, "Escalated": 2, "In Progress": 9, "Pending": 2, "Resolved": 10}
+    assert statuses == {"Assigned": 1, "Resolved": 1}
     conn.close()
 
 

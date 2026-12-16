@@ -7,9 +7,11 @@ from app.auth import (
     authenticate_admin,
     authenticate_authority,
     authenticate_student,
+    authenticate_user,
     create_access_token,
     get_current_admin,
     get_current_user,
+    get_portal_redirect_url,
 )
 from app.database import get_db
 from app.models import User
@@ -22,9 +24,39 @@ from app.schemas import (
     StudentPasswordSetup,
     StudentRegister,
     Token,
+    UnifiedLogin,
 )
 
 router = APIRouter(prefix="/api/users", tags=["users"])
+
+
+@router.post("/login", response_model=Token)
+def unified_login(login_data: UnifiedLogin, db: Session = Depends(get_db)):
+    """Common login endpoint for Student, Authority/HOD/Principal, and Admin portals."""
+    identifier = (
+        login_data.identifier
+        or login_data.email
+        or login_data.admission_number
+        or login_data.username
+        or ""
+    ).strip()
+    if not identifier:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email or admission number is required",
+        )
+    user = authenticate_user(identifier, login_data.password, db)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email/admission number or password",
+        )
+    token = create_access_token(data={"sub": user.id, "type": user.role})
+    return Token(
+        access_token=token,
+        user_role=user.role,
+        redirect_url=get_portal_redirect_url(user.role),
+    )
 
 
 @router.post("/student/register", response_model=Token, status_code=status.HTTP_201_CREATED)
@@ -34,7 +66,7 @@ def student_register(student_data: StudentRegister, db: Session = Depends(get_db
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     token = create_access_token(data={"sub": student.id, "type": "student"})
-    return Token(access_token=token, user_role="student")
+    return Token(access_token=token, user_role="student", redirect_url=get_portal_redirect_url("student"))
 
 
 @router.post("/student/login", response_model=Token)
@@ -57,7 +89,7 @@ def student_login(login_data: StudentLogin, db: Session = Depends(get_db)):
             detail="Invalid email/admission number or password",
         )
     token = create_access_token(data={"sub": student.id, "type": "student"})
-    return Token(access_token=token, user_role="student")
+    return Token(access_token=token, user_role="student", redirect_url=get_portal_redirect_url("student"))
 
 
 @router.post("/student/{user_id}/setup-token", response_model=SetupTokenIssueResponse)
@@ -91,7 +123,7 @@ def student_setup_password(payload: StudentPasswordSetup, db: Session = Depends(
             detail="Invalid or expired password setup token",
         )
     token = create_access_token(data={"sub": student.id, "type": "student"})
-    return Token(access_token=token, user_role="student")
+    return Token(access_token=token, user_role="student", redirect_url=get_portal_redirect_url("student"))
 
 
 @router.post("/admin/login", response_model=Token)
@@ -103,7 +135,7 @@ def admin_login(login_data: AdminLogin, db: Session = Depends(get_db)):
             detail="Invalid username or password",
         )
     token = create_access_token(data={"sub": admin.id, "type": admin.role})
-    return Token(access_token=token, user_role=admin.role)
+    return Token(access_token=token, user_role=admin.role, redirect_url=get_portal_redirect_url(admin.role))
 
 
 @router.post("/staff/login", response_model=Token)
@@ -116,7 +148,7 @@ def staff_login(login_data: StaffLogin, db: Session = Depends(get_db)):
             detail="Invalid email or password",
         )
     token = create_access_token(data={"sub": user.id, "type": user.role})
-    return Token(access_token=token, user_role=user.role)
+    return Token(access_token=token, user_role=user.role, redirect_url=get_portal_redirect_url(user.role))
 
 
 @router.get("/me")

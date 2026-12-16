@@ -274,7 +274,10 @@ img { max-width: 100%; display: block; }
 .card.mini .label  { color: var(--text-muted); font-size: .82rem; }
 .card.mini.blue    { border-top: 3px solid var(--clr-primary); }
 .card.mini.yellow  { border-top: 3px solid var(--clr-warning); }
+.card.mini.purple  { border-top: 3px solid #7c3aed; }
 .card.mini.green   { border-top: 3px solid var(--clr-success); }
+.card.mini.red     { border-top: 3px solid var(--clr-danger); }
+.card.mini.teal    { border-top: 3px solid #0d9488; }
 
 /* Typography helpers */
 .subtitle { color: var(--text-secondary); font-size: .88rem; line-height: 1.6; }
@@ -458,6 +461,8 @@ img { max-width: 100%; display: block; }
 .metric-card.yellow { border-top: 4px solid #f59e0b; } .metric-card.yellow .metric { color: #b45309; }
 .metric-card.purple { border-top: 4px solid #6366f1; } .metric-card.purple .metric { color: #4338ca; }
 .metric-card.green  { border-top: 4px solid #22c55e; } .metric-card.green  .metric { color: #15803d; }
+.metric-card.pink   { border-top: 4px solid #ec4899; } .metric-card.pink   .metric { color: #be185d; }
+.metric-card.orange { border-top: 4px solid #ea580c; } .metric-card.orange .metric { color: #c2410c; }
 .metric-card.red    { border-top: 4px solid #ef4444; } .metric-card.red    .metric { color: #b91c1c; }
 .metric-card.dark   { border-top: 4px solid #475569; } .metric-card.dark   .metric { color: #334155; }
 

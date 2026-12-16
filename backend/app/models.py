@@ -107,6 +107,9 @@ class Complaint(Base):
     resolution_remarks = Column(Text, nullable=True)
     internal_notes = Column(Text, nullable=True)
     reopen_reason = Column(Text, nullable=True)
+    is_reopened = Column(Boolean, nullable=False, default=False)
+    reopen_count = Column(Integer, nullable=False, default=0)
+    reopened_at = Column(DateTime(timezone=True), nullable=True)
     file_path = Column(String(500), nullable=True)
     rating = Column(Integer, nullable=True)
     rating_feedback = Column(Text, nullable=True)
@@ -125,6 +128,7 @@ class Complaint(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
     resolved_at = Column(DateTime(timezone=True), nullable=True)
+    resolution_time_seconds = Column(Integer, nullable=True)
 
     student_rel = relationship(
         "User",

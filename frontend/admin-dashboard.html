@@ -66,6 +66,14 @@
         <span class="label">Resolved</span>
         <span class="metric" id="resolvedComplaintsAdmin">0</span>
       </article>
+      <article class="card metric-card pink">
+        <span class="label">Reopened</span>
+        <span class="metric" id="reopenedComplaintsAdmin">0</span>
+      </article>
+      <article class="card metric-card orange">
+        <span class="label">Overdue</span>
+        <span class="metric" id="overdueComplaintsAdmin">0</span>
+      </article>
       <article class="card metric-card red">
         <span class="label">Escalated</span>
         <span class="metric" id="escalatedComplaintsAdmin">0</span>
@@ -113,6 +121,29 @@
         <div class="chart-card wide">
           <h4>Staff Performance</h4>
           <canvas id="staffPerfChart"></canvas>
+        </div>
+      </div>
+      <div style="margin-top:1.5rem;">
+        <h4 style="margin-bottom:.75rem;">Department-Wise Statistics &amp; Resolution Rates</h4>
+        <div class="table-wrapper">
+          <table class="data-table" id="adminDeptPerfTable">
+            <thead>
+              <tr>
+                <th>Department</th>
+                <th>Total</th>
+                <th>Pending</th>
+                <th>In Progress</th>
+                <th>Resolved</th>
+                <th>Reopened</th>
+                <th>Overdue</th>
+                <th>Resolution Rate</th>
+                <th>Avg Resolution</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="9" class="empty">Loading department statistics…</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>

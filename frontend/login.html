@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<!-- Campus Resolve - Unified Portal Login -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Campus Resolve | Portal Login</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif; min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #2563eb 100%);
+      display: flex; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .page-wrapper {
+      display: grid; grid-template-columns: 1fr 1.05fr;
+      width: 100%; max-width: 920px; border-radius: 24px;
+      overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.45);
+    }
+    .left-panel {
+      background: linear-gradient(160deg, #0f172a, #1e3a8a);
+      padding: 3rem 2.5rem; display: flex; flex-direction: column; justify-content: space-between; color: #fff;
+    }
+    .left-panel .brand { font-size: 1.5rem; font-weight: 800; }
+    .left-panel .tagline { font-size: .82rem; opacity: .65; margin-top: 4px; }
+    .left-panel .hero-h2 { font-size: 1.55rem; font-weight: 700; line-height: 1.3; margin-bottom: .9rem; }
+    .left-panel .hero-p { font-size: .88rem; opacity: .78; line-height: 1.7; }
+    .feat-list { margin-top: 1.75rem; display: flex; flex-direction: column; gap: .65rem; }
+    .feat-item { display: flex; align-items: center; gap: .75rem; font-size: .84rem; opacity: .88; }
+    .feat-icon { width: 32px; height: 32px; background: rgba(255,255,255,.14); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+    .right-panel { background: #fff; padding: 2.75rem 2.5rem; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: #2563eb; font-size: .82rem; font-weight: 600; text-decoration: none; margin-bottom: 1.25rem; }
+    .back-link:hover { text-decoration: underline; }
+    .role-badge { display: inline-flex; align-items: center; gap: 6px; background: #dbeafe; color: #1d4ed8; padding: 5px 14px; border-radius: 999px; font-size: .78rem; font-weight: 700; margin-bottom: 1rem; }
+    .login-title { font-size: 1.55rem; font-weight: 800; color: #0f172a; margin-bottom: .35rem; }
+    .login-subtitle { color: #64748b; font-size: .86rem; margin-bottom: 1.5rem; line-height: 1.5; }
+    .form-group { margin-bottom: 1.1rem; }
+    .form-group label { display: block; font-size: .82rem; font-weight: 600; color: #374151; margin-bottom: .38rem; }
+    .form-group input {
+      width: 100%; padding: 12px 14px; border: 2px solid #e5e7eb;
+      border-radius: 10px; font-size: .9rem; font-family: inherit;
+      transition: border-color .2s, box-shadow .2s; outline: none; color: #0f172a;
+    }
+    .form-group input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+    .info-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 10px 14px; font-size: .8rem; color: #1e40af; margin-bottom: 1.2rem; line-height: 1.45; }
+    .submit-btn {
+      width: 100%; padding: 13px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #1e3a8a);
+      color: #fff; font-size: .94rem; font-weight: 700;
+      cursor: pointer; transition: transform .15s, box-shadow .15s;
+    }
+    .submit-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(37,99,235,.35); }
+    .submit-btn:disabled { opacity: .65; cursor: not-allowed; transform: none; }
+    .auth-error {
+      display: none; background: #fef2f2; border: 1px solid #fecaca;
+      border-radius: 8px; padding: 10px 14px; font-size: .83rem; color: #dc2626; margin-bottom: 1rem;
+    }
+    .login-footer { text-align: center; margin-top: 1.4rem; font-size: .82rem; color: #64748b; line-height: 1.7; }
+    .login-footer a { color: #2563eb; font-weight: 600; text-decoration: none; }
+    .login-footer a:hover { text-decoration: underline; }
+    @media (max-width: 720px) {
+      .page-wrapper { grid-template-columns: 1fr; }
+      .left-panel, .right-panel { padding: 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="left-panel">
+      <div>
+        <div class="brand">🎓 Campus Resolve</div>
+        <div class="tagline">University Grievance Management</div>
+      </div>
+      <div>
+        <h2 class="hero-h2">One Sign-In for Every Campus Role</h2>
+        <p class="hero-p">Sign in once with your registered email or admission number. Campus Resolve automatically identifies your role and routes you to your authorized portal.</p>
+        <div class="feat-list">
+          <div class="feat-item"><span class="feat-icon">👨‍🎓</span> Students → Student Grievance Dashboard</div>
+          <div class="feat-item"><span class="feat-icon">🏛️</span> Authority, HOD &amp; Principal → Authority Portal</div>
+          <div class="feat-item"><span class="feat-icon">🔒</span> Administrator → Admin Control Center</div>
+        </div>
+      </div>
+      <div style="font-size:.75rem;opacity:.45;margin-top:2rem;">Campus Resolve · Unified Authentication</div>
+    </div>
+
+    <div class="right-panel">
+      <a href="index.html" class="back-link">← Back to Home</a><br/>
+      <span class="role-badge">🔐 Unified Portal Login</span>
+      <h1 class="login-title">Sign In</h1>
+      <p class="login-subtitle">Enter your university email or student admission number and password.</p>
+
+      <div id="unifiedLoginError" class="auth-error"></div>
+
+      <form id="unifiedLoginForm">
+        <div class="form-group">
+          <label for="unifiedIdentifier">Email or Admission Number</label>
+          <input type="text" id="unifiedIdentifier" placeholder="user@university.edu or 2024CS001" required autocomplete="username"/>
+        </div>
+        <div class="form-group">
+          <label for="unifiedPassword">Password</label>
+          <input type="password" id="unifiedPassword" placeholder="Enter your password" required autocomplete="current-password"/>
+        </div>
+        <div class="info-box">
+          New student or migrated account? <a href="student-login.html?tab=register" style="color:#1d4ed8;font-weight:600;">Register</a> or <a href="student-login.html?tab=setup" style="color:#1d4ed8;font-weight:600;">Setup Password</a>.
+        </div>
+        <button type="submit" class="submit-btn" id="unifiedLoginBtn">Sign In</button>
+      </form>
+
+      <div class="login-footer">
+        Direct fallback portals:
+        <a href="student-login.html">Student</a> ·
+        <a href="staff-login.html">Authority</a> ·
+        <a href="admin-login.html">Admin</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

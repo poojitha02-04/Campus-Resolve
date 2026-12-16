@@ -31,6 +31,14 @@ class StudentRegister(BaseModel):
         return validate_password_strength(v)
 
 
+class UnifiedLogin(BaseModel):
+    identifier: Optional[str] = None
+    email: Optional[str] = None
+    admission_number: Optional[str] = None
+    username: Optional[str] = None
+    password: str = Field(..., min_length=1, max_length=128)
+
+
 class StudentLogin(BaseModel):
     email: Optional[str] = None
     admission_number: Optional[str] = None
@@ -268,6 +276,9 @@ class ComplaintResponse(BaseModel):
     resolution_remarks: Optional[str] = None
     internal_notes: Optional[str] = None
     reopen_reason: Optional[str] = None
+    is_reopened: bool = False
+    reopen_count: int = 0
+    reopened_at: Optional[datetime] = None
     assigned_to: Optional[str] = None
     assigned_staff_id: Optional[int] = None
     assigned_authority_id: Optional[int] = None
@@ -286,6 +297,8 @@ class ComplaintResponse(BaseModel):
     potential_duplicate_count: Optional[int] = None
     created_at: datetime
     resolved_at: Optional[datetime] = None
+    resolution_time_seconds: Optional[int] = None
+    resolution_time_hours: Optional[float] = None
     timeline: List[TimelineEntry] = []
     comments: List[CommentResponse] = []
 
@@ -295,8 +308,15 @@ class ComplaintStats(BaseModel):
     pending: int
     in_progress: int
     resolved: int
+    reopened: int = 0
+    total_reopened: int = 0
     escalated: int = 0
     closed: int = 0
+    overdue: int = 0
+    resolution_percentage: float = 0.0
+    resolution_rate: float = 0.0
+    avg_resolution_hours: float = 0.0
+    avg_resolution_days: float = 0.0
     by_category: dict
     by_priority: dict
 
@@ -336,6 +356,7 @@ class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user_role: Optional[str] = None
+    redirect_url: Optional[str] = None
 
 
 class TokenData(BaseModel):
